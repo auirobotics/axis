@@ -6,7 +6,7 @@ The implementation is a development branch with code in each of the approved pha
 
 - PostgreSQL replays all migrations and runs four phase suites against synthetic fixtures. It checks authorization boundaries, consent, retry behavior, purchase reconciliation and isolation across sponsors.
 - Concurrent PostgreSQL clients cover a race for the final unit and competing commitments against one allocation. A separate disposable database checks dump and restore counts and denies unbound access after restore.
-- The Node suites and production bundle pass. Deno checks all eight Edge Function entry points. The website's pinned validator, tests and build accept a synthetic journal export and render the exact slug in built HTML.
+- The Node suites and production bundle pass. Deno checks all eight Edge Function entry points. The website's pinned validator, tests and build accept a synthetic journal export and render the exact slug in built HTML. Both synthetic PDF variants rendered, the financial total reconciled and the external summary omitted money.
 - Synthetic browser tests exercised the responsive dashboard and My tasks in Chromium at 320, 390, 768 and 1440 px in both themes, and the mobile sign-in keyboard sequence.
 
 ## Open implementation and acceptance

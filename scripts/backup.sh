@@ -45,7 +45,7 @@ printf 'ROLLBACK;\n\\q\n' >&"${AXIS_SNAPSHOT[1]}"
 wait "$snapshot_pid"
 pg_restore --list "$scratch/axis.dump" > "$scratch/toc.txt"
 for required in people identities roles projects boards tasks; do
-  if ! rg -q "TABLE DATA public $required " "$scratch/toc.txt"; then
+  if ! grep -Fq "TABLE DATA public $required " "$scratch/toc.txt"; then
     echo "Required table missing from backup: $required" >&2
     exit 1
   fi

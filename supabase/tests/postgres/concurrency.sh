@@ -32,7 +32,7 @@ race() {
   wait "$first_pid" || first_result=$?
   wait "$second_pid" || second_result=$?
   if (( (first_result == 0) + (second_result == 0) != 1 )) ||
-    ! rg -q "$expected" "$temporary/first" "$temporary/second"; then
+    ! grep -Fq "$expected" "$temporary/first" "$temporary/second"; then
     cat "$temporary/first" "$temporary/second" >&2
     rm -rf "$temporary"
     return 1

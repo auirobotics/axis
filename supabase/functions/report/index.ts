@@ -46,13 +46,14 @@ Deno.serve(async request => {
     const artwork = await pdf.embedPng(logoFile);
     const black = rgb(0,0,0);
     let page = pdf.addPage([595,842]);
-    let y = 760;
+    let y = 736;
     const header = () => {
       const size = artwork.scale(175/artwork.width);
-      page.drawImage(artwork,{ x: 48,y: 790,width: size.width,height: size.height });
+      page.drawImage(artwork,{ x: 48,y: 781,width: size.width,height: size.height });
     };
     header();
     function line(text: string,size = 11,title = false) {
+      if (title && size === 14) y -= 8;
       const font = title ? heading : body;
       let pending = '';
       const lines: string[] = [];
@@ -69,7 +70,7 @@ Deno.serve(async request => {
       }
       lines.push(pending);
       for (const row of lines) {
-        if (y < 60) { page = pdf.addPage([595,842]); y = 760; header(); }
+        if (y < 64) { page = pdf.addPage([595,842]); y = 736; header(); }
         page.drawText(row,{ x: 48,y,size,font,color: black }); y -= size + 7;
       }
     }
@@ -101,7 +102,7 @@ Deno.serve(async request => {
         hex(new Uint8Array(await crypto.subtle.digest('SHA-256',webp))) !== object.data.digest) continue;
       const picture = await pdf.embedJpg(await reportPhoto(webp));
       const size = picture.scaleToFit(465,240);
-      if (y < size.height + 85) { page = pdf.addPage([595,842]); y = 760; header(); }
+      if (y < size.height + 85) { page = pdf.addPage([595,842]); y = 736; header(); }
       page.drawImage(picture,{ x: 48,y: y-size.height,width: size.width,height: size.height });
       y -= size.height + 16;
       line(photo.alt);
@@ -115,6 +116,11 @@ Deno.serve(async request => {
       if (!value.expenses?.length) line('No expenses in this period.');
       line('Net total · ' + formatAmount(value.total),14,true);
     }
+    const pages = pdf.getPages();
+    pages.forEach((sheet,index) => {
+      const number = 'Page ' + (index + 1) + ' of ' + pages.length;
+      sheet.drawText(number,{ x: 547-body.widthOfTextAtSize(number,9),y: 35,size: 9,font: body,color: black });
+    });
     const verified = await user.rpc('sponsor_report_payload', {
       company_id: input.company,from_day: input.from,to_day: input.through,financial,
     });
