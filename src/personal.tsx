@@ -118,6 +118,9 @@ export function Inbox() {
           {en.templates[entry.kind as keyof typeof en.templates] || 'Open task'}
         </Link> : entry.target_type === 'company' ? <Link to={'/club/sponsors/' + entry.target_id}>Sponsor follow-up due</Link>
           : entry.target_type === 'application' ? <Link to={'/club/recruitment/' + entry.target_id}>New application to review</Link>
+          : entry.target_type === 'request' ? <Link to={'/requests/' + entry.target_id}>Purchase request update</Link>
+          : entry.target_type === 'loan' ? <Link to="/me/loans">Loan return reminder</Link>
+          : entry.target_type === 'item' ? <Link to={'/inventory/' + entry.target_id}>Low stock</Link>
           : <span>Axis update</span>}
         <div className="actions">
           <button disabled={change.busy} onClick={() => void change.run(() => rpc('edit_inbox', {

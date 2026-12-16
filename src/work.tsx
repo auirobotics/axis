@@ -358,6 +358,7 @@ export function Board({ club, list }: { club?: boolean; list?: boolean }) {
       <NavLink to="/club" end>Operations board</NavLink><NavLink to="/club/admin/people">Administration</NavLink>
       <NavLink to="/club/events">Events</NavLink><NavLink to="/club/meetings">Meetings</NavLink>
       <NavLink to="/club/recruitment">Recruitment</NavLink><NavLink to="/club/sponsors">Sponsors</NavLink>
+      <NavLink to="/club/inventory">Inventory</NavLink><NavLink to="/club/finance">Finance</NavLink>
       <NavLink to="/club/admin/health">Health</NavLink>
     </nav>}
     <nav className="tabs" aria-label="Board layout">

@@ -3,6 +3,8 @@ import { hex, hmac, match, response, service, setting } from '../_shared/service
 const templates: Record<string, [string, string, string]> = {
   assignment: ['You have a new task', 'You have a new task. Open it in Axis.', '/tasks/'],
   mention: ['You were mentioned in Axis', 'You were mentioned in a comment.', '/tasks/'],
+  purchase_approved: ['Purchase request approved', 'Your purchase request was approved.', '/requests/'],
+  purchase_rejected: ['Purchase request rejected', 'Your purchase request was rejected.', '/requests/'],
   digest: ['Your Axis digest', 'Open Axis to review overdue and upcoming work.', '/me/tasks'],
 };
 

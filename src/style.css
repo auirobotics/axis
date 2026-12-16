@@ -180,3 +180,4 @@ summary { font-weight: 600; cursor: pointer; padding-block: .45rem; }
 summary + .form { margin-top: .75rem; }
 dt { font-weight: 600; }
 dd { margin: 0 0 .65rem; }
+.media-preview img { max-height: 28rem; object-fit: contain; }

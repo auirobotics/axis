@@ -7,6 +7,7 @@ import { api, configured, data, rpc, useInvalidation, useResource, Workspace, ty
 import { Icon, InlineError, Logo, Page, Status, Unavailable } from './components.tsx';
 import { Dashboard, Inbox, MyTasks, Directory, Settings, Admin } from './personal.tsx';
 import { Board, Project, Projects, Task } from './work.tsx';
+import { Finance, Inventory, Requests } from './finance.tsx';
 import { Apply } from './apply.tsx';
 import { Calendar, Companies, CompanyImport, Events, Meetings, Recruitment } from './operations.tsx';
 import './style.css';
@@ -190,6 +191,7 @@ function Shell({ actor, signOut }: { actor: Actor; signOut: () => Promise<void> 
     {actor.board && <NavLink className="more-club" to="/club">{en.clubTitle}</NavLink>}
     <NavLink to="/calendar">Calendar</NavLink>
     <NavLink to="/me/meetings">My meetings</NavLink>
+    {actor.member && <><NavLink to="/me/loans">My loans</NavLink><NavLink to="/me/requests">My requests</NavLink></>}
     <NavLink to="/me/settings">{en.settings}</NavLink>
     <button className="quiet" onClick={logout}>{en.signOut}</button>
     <InlineError>{signOutError}</InlineError>
@@ -238,6 +240,15 @@ function Shell({ actor, signOut }: { actor: Actor; signOut: () => Promise<void> 
         <Route path="/club/sponsors/:companyId" element={requireBoard(<Companies />)} />
         <Route path="/club/recruitment" element={requireBoard(<Recruitment />)} />
         <Route path="/club/recruitment/:applicationId" element={requireBoard(<Recruitment />)} />
+        <Route path="/me/loans" element={requireMember(<Inventory />)} />
+        <Route path="/inventory/:itemId" element={requireMember(<Inventory />)} />
+        <Route path="/club/inventory" element={requireBoard(<Inventory club />)} />
+        <Route path="/club/inventory/:itemId" element={requireBoard(<Inventory club />)} />
+        <Route path="/me/requests" element={requireMember(<Requests />)} />
+        <Route path="/requests/:requestId" element={requireMember(<Requests />)} />
+        <Route path="/club/requests" element={requireBoard(<Requests club />)} />
+        <Route path="/club/finance" element={requireBoard(<Finance />)} />
+        <Route path="/club/finance/:financeId" element={requireBoard(<Finance />)} />
         <Route path="/club/admin/:section" element={requireBoard(<Admin />)} />
         <Route path="*" element={<Unavailable />} />
       </Routes>
