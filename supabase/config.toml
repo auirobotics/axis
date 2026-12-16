@@ -52,3 +52,9 @@ verify_jwt = false
 
 [functions.mail-webhook]
 verify_jwt = false
+
+[functions.company-import]
+verify_jwt = false
+
+[functions.application]
+verify_jwt = false

@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link, NavLink, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { CopyLink, Empty, InlineError, Markdown, Page, Status, Unavailable } from './components.tsx';
 import { api, data, rpc, useInvalidation, useMutation, useResource, useWorkspace } from './data.ts';
+import { HelperTask } from './operations.tsx';
 import { dayLabel, localDay, priorities, type Priority } from './domain.ts';
 
 type Person = { id: string; name: string };
@@ -355,6 +356,8 @@ export function Board({ club, list }: { club?: boolean; list?: boolean }) {
   </>}>
     {club && <nav className="tabs" aria-label="Club sections">
       <NavLink to="/club" end>Operations board</NavLink><NavLink to="/club/admin/people">Administration</NavLink>
+      <NavLink to="/club/events">Events</NavLink><NavLink to="/club/meetings">Meetings</NavLink>
+      <NavLink to="/club/recruitment">Recruitment</NavLink><NavLink to="/club/sponsors">Sponsors</NavLink>
       <NavLink to="/club/admin/health">Health</NavLink>
     </nav>}
     <nav className="tabs" aria-label="Board layout">
@@ -492,7 +495,7 @@ export function Task() {
   });
   const info = result.value;
   useInvalidation(info ? 'axis:board:' + info.card.board : undefined);
-  if (info === null) return <Unavailable />;
+  if (info === null) return taskId && !actor.board ? <HelperTask taskId={taskId} /> : <Unavailable />;
   if (!info) return <Page title="Task"><Status error={result.error} retry={result.retry} /></Page>;
   const { card, parent, checks, comments, links, entries } = info;
   const { lanes, members, write, manage } = parent;

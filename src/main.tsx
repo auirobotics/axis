@@ -7,6 +7,8 @@ import { api, configured, data, rpc, useInvalidation, useResource, Workspace, ty
 import { Icon, InlineError, Logo, Page, Status, Unavailable } from './components.tsx';
 import { Dashboard, Inbox, MyTasks, Directory, Settings, Admin } from './personal.tsx';
 import { Board, Project, Projects, Task } from './work.tsx';
+import { Apply } from './apply.tsx';
+import { Calendar, Companies, CompanyImport, Events, Meetings, Recruitment } from './operations.tsx';
 import './style.css';
 
 let confirmationToken: string | null = null;
@@ -147,6 +149,7 @@ function App() {
   }, []);
 
   if (!online) return <main className="fallback" id="main"><Logo /><Status error={en.offline} /></main>;
+  if (pathname === '/apply') return <Apply />;
   if (pathname === '/auth/confirm') return <SignIn confirm authenticated={refresh} />;
   if (session === undefined || (session && actor === undefined)) return <Status />;
   if (!session) return <SignIn authenticated={refresh} />;
@@ -185,6 +188,8 @@ function Shell({ actor, signOut }: { actor: Actor; signOut: () => Promise<void> 
   const sideFooter = <>
     {actor.member && <NavLink to="/members">{en.members}</NavLink>}
     {actor.board && <NavLink className="more-club" to="/club">{en.clubTitle}</NavLink>}
+    <NavLink to="/calendar">Calendar</NavLink>
+    <NavLink to="/me/meetings">My meetings</NavLink>
     <NavLink to="/me/settings">{en.settings}</NavLink>
     <button className="quiet" onClick={logout}>{en.signOut}</button>
     <InlineError>{signOutError}</InlineError>
@@ -219,6 +224,20 @@ function Shell({ actor, signOut }: { actor: Actor; signOut: () => Promise<void> 
         <Route path="/boards/:boardId/list" element={<Board list />} />
         <Route path="/tasks/:taskId" element={<Task />} />
         <Route path="/club" element={requireBoard(<Board club />)} />
+        <Route path="/calendar" element={<Calendar />} />
+        <Route path="/me/meetings" element={<Meetings />} />
+        <Route path="/meetings/:meetingId" element={<Meetings />} />
+        <Route path="/club/events" element={requireBoard(<Events />)} />
+        <Route path="/club/events/history" element={requireBoard(<Events history />)} />
+        <Route path="/club/events/template" element={requireBoard(<Events templates />)} />
+        <Route path="/club/events/:eventId" element={requireBoard(<Events />)} />
+        <Route path="/club/meetings" element={requireBoard(<Meetings club />)} />
+        <Route path="/club/meetings/:meetingId" element={requireBoard(<Meetings club />)} />
+        <Route path="/club/sponsors" element={requireBoard(<Companies />)} />
+        <Route path="/club/sponsors/import" element={requireBoard(<CompanyImport />)} />
+        <Route path="/club/sponsors/:companyId" element={requireBoard(<Companies />)} />
+        <Route path="/club/recruitment" element={requireBoard(<Recruitment />)} />
+        <Route path="/club/recruitment/:applicationId" element={requireBoard(<Recruitment />)} />
         <Route path="/club/admin/:section" element={requireBoard(<Admin />)} />
         <Route path="*" element={<Unavailable />} />
       </Routes>

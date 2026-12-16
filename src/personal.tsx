@@ -69,7 +69,13 @@ export function Dashboard() {
 }
 
 export function MyTasks() {
-  const result = useResource('my-tasks', () => data<TaskSummary[]>(api.from('my_tasks').select('*')));
+  const result = useResource('my-tasks', async () => {
+    const [engineering, helpers] = await Promise.all([
+      data<TaskSummary[]>(api.from('my_tasks').select('*')),
+      rpc<TaskSummary[]>('helper_assignments'),
+    ]);
+    return [...engineering, ...helpers];
+  });
   const [query, setQuery] = useSearchParams();
   const priority = query.get('priority') || '';
   useEffect(() => { void rpc('record_work_view').catch(() => {}); }, []);
@@ -110,7 +116,9 @@ export function Inbox() {
       {notices.map(entry => <li className="row" key={entry.id}>
         {entry.target_type === 'task' ? <Link to={'/tasks/' + entry.target_id}>
           {en.templates[entry.kind as keyof typeof en.templates] || 'Open task'}
-        </Link> : <span>Axis update</span>}
+        </Link> : entry.target_type === 'company' ? <Link to={'/club/sponsors/' + entry.target_id}>Sponsor follow-up due</Link>
+          : entry.target_type === 'application' ? <Link to={'/club/recruitment/' + entry.target_id}>New application to review</Link>
+          : <span>Axis update</span>}
         <div className="actions">
           <button disabled={change.busy} onClick={() => void change.run(() => rpc('edit_inbox', {
             entry_id: entry.id, change: entry.read_at ? 'unread' : 'read',
