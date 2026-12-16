@@ -3,7 +3,7 @@ import { Link, NavLink, useParams, useSearchParams } from 'react-router-dom';
 import { en } from './catalog.ts';
 import { CopyLink, Empty, InlineError, Page, Status, Unavailable } from './components.tsx';
 import { api, data, rpc, useMutation, useResource, useWorkspace } from './data.ts';
-import { dayLabel, localDay, priorities, taskGroups, type Priority } from './domain.ts';
+import { clubTimeZone, dayLabel, localDay, priorities, taskGroups, type Priority } from './domain.ts';
 
 type TaskSummary = { id: string; title: string; due: string | null; priority: Priority; version: number };
 type ProjectSummary = { id: string; name: string; slug: string; status: string; archived_at: string | null };
@@ -318,7 +318,7 @@ export function Settings() {
     <section className="panel">
       <h2>Devices</h2>
       <ul className="unstyled">{info.devices.map(device => <li className="row" key={device.id}>
-        <span>Signed in {new Date(device.issued).toLocaleString('en-GB', { timeZone: 'Africa/Casablanca' })}</span>
+        <span>Signed in {new Date(device.issued).toLocaleString('en-GB', { timeZone: clubTimeZone(new Date(device.issued)) })}</span>
         {device.revoked ? <span>Revoked</span> : <button disabled={change.busy}
           onClick={() => void change.run(() => rpc('revoke_device', { device_id: device.id }))}>Revoke device</button>}
       </li>)}</ul>
@@ -434,7 +434,7 @@ function Audit() {
   if (!result.value) return <Status error={result.error} retry={result.retry} />;
   return result.value.length ? <ul className="unstyled">{result.value.map(entry => <li key={entry.id} className="row">
     <span>{entry.action} · {entry.object_type.replaceAll('_', ' ')}</span>
-    <time dateTime={entry.created_at}>{new Date(entry.created_at).toLocaleString('en-GB', { timeZone: 'Africa/Casablanca' })}</time>
+    <time dateTime={entry.created_at}>{new Date(entry.created_at).toLocaleString('en-GB', { timeZone: clubTimeZone(new Date(entry.created_at)) })}</time>
   </li>)}</ul> : <Empty title="No activity recorded." />;
 }
 

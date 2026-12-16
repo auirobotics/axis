@@ -3,7 +3,7 @@ import { Link, NavLink, useNavigate, useParams } from 'react-router-dom';
 import { CopyLink, Empty, InlineError, Markdown, Page, Status, Unavailable } from './components.tsx';
 import { api, data, rpc, useMutation, useResource, useWorkspace } from './data.ts';
 import { PrivateImage, uploadImage } from './media.tsx';
-import { localDay } from './domain.ts';
+import { clubTimeZone, localDay } from './domain.ts';
 import { csvRows } from '../supabase/functions/_shared/csv.ts';
 
 type Person = { id: string; name: string };
@@ -16,7 +16,12 @@ type Company = { id: string; name: string; sector: string | null; stage: string;
 const eventStates = ['Idea','Planning','Approved','Done','Cancelled'];
 const companyStages = ['To contact','Emailed','Replied','Meeting','Negotiating','Signed','Declined'];
 const teams = ['Mechanical','Electronics','Software','Design','Outreach'];
-const localFormat = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Casablanca', dateStyle: 'medium', timeStyle: 'short' });
+function clubDateTime(instant: string) {
+  const date = new Date(instant);
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: clubTimeZone(date),dateStyle: 'medium',timeStyle: 'short',
+  }).format(date);
+}
 
 export function cents(value: FormDataEntryValue | null) {
   const amount = String(value || '0');
@@ -30,10 +35,11 @@ export function mad(amount: number) {
 }
 
 function localValue(instant: string) {
+  const date = new Date(instant);
   const parts = new Intl.DateTimeFormat('sv-SE', {
-    timeZone: 'Africa/Casablanca', year: 'numeric', month: '2-digit', day: '2-digit',
+    timeZone: clubTimeZone(date), year: 'numeric', month: '2-digit', day: '2-digit',
     hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-  }).formatToParts(new Date(instant));
+  }).formatToParts(date);
   const fields = Object.fromEntries(parts.map(part => [part.type, part.value]));
   return fields.year + '-' + fields.month + '-' + fields.day + 'T' + fields.hour + ':' + fields.minute;
 }
@@ -83,7 +89,7 @@ export function Calendar() {
       <button onClick={() => setMonth(localDay().slice(0, 7))}>This month</button></div>
     {!items ? <Status error={result.error} retry={result.retry} /> : items.length ? <ul className="unstyled">
       {items.map(entry => <li key={entry.id} className="row"><div>
-        <strong>{entry.title}</strong><p>{localFormat.format(new Date(entry.starts))} · {entry.room}{entry.cancelled ? ' · Cancelled' : ''}</p>
+        <strong>{entry.title}</strong><p>{clubDateTime(entry.starts)} · {entry.room}{entry.cancelled ? ' · Cancelled' : ''}</p>
       </div><CalendarExport entry={entry} /></li>)}
     </ul> : <Empty title="No visible events this month." />}
   </Page>;
@@ -137,7 +143,7 @@ export function Events({ history, templates }: { history?: boolean; templates?: 
   if (entry || newEvent) {
     const roomTo = import.meta.env.VITE_AXIS_ROOM_RECIPIENT;
     const booking = entry ? [
-      entry.title, localFormat.format(new Date(entry.starts)) + ' to ' + localFormat.format(new Date(entry.ends)),
+      entry.title, clubDateTime(entry.starts) + ' to ' + clubDateTime(entry.ends),
       'Room: ' + entry.room, 'Expected attendance: ' + entry.expected,
     ].join('\n') : '';
     const parent = boards.find(board => board.event === entry?.id);
@@ -176,7 +182,7 @@ export function Events({ history, templates }: { history?: boolean; templates?: 
           <button className="primary" disabled={change.busy}>{entry ? 'Save event' : 'Create event and board'}</button>
         </form>
         {entry && <section className="panel"><h2>Event coordination</h2>
-          {entry.approved_at && <p>Approved {localFormat.format(new Date(entry.approved_at))}</p>}
+          {entry.approved_at && <p>Approved {clubDateTime(entry.approved_at)}</p>}
           {parent && <p><Link to={'/boards/' + parent.id}>Open event tasks</Link></p>}
           <CalendarExport entry={{ ...entry, cancelled: entry.status === 'Cancelled' }} />
           <p>{roomTo && <a href={'mailto:' + roomTo + '?subject=' + encodeURIComponent('Room booking · ' + entry.title)
@@ -225,7 +231,7 @@ export function Events({ history, templates }: { history?: boolean; templates?: 
       <label>Through<input type="date" value={before} onChange={event => setBefore(event.target.value)} /></label>
     </div>
     {visible.length ? <ul className="unstyled">{visible.map(item => <li className="row" key={item.id}>
-      <Link to={'/club/events/' + item.id}>{item.title}</Link><span>{localFormat.format(new Date(item.starts))} · {item.status}</span>
+      <Link to={'/club/events/' + item.id}>{item.title}</Link><span>{clubDateTime(item.starts)} · {item.status}</span>
     </li>)}</ul> : <Empty title="No events match." />}
   </Page>;
 }
@@ -301,7 +307,7 @@ export function Meetings({ club }: { club?: boolean }) {
   if (!record && !creating) return <Page title={club ? 'Meetings' : 'My meetings'} actions={club &&
     <Link className="button primary" to="/club/meetings/new">New meeting</Link>}>
     {meetings.length ? <ul className="unstyled">{meetings.map(item => <li className="row" key={item.id}>
-      <Link to={'/meetings/' + item.id}>{localFormat.format(new Date(item.held))}</Link><span>{item.board_only ? 'Board only' : 'Attendees'}</span>
+      <Link to={'/meetings/' + item.id}>{clubDateTime(item.held)}</Link><span>{item.board_only ? 'Board only' : 'Attendees'}</span>
     </li>)}</ul> : <Empty title="No visible meetings." />}
   </Page>;
   function submit(event: FormEvent<HTMLFormElement>, action: (fields: FormData) => Promise<unknown>) {
@@ -309,7 +315,7 @@ export function Meetings({ club }: { club?: boolean }) {
     const form = event.currentTarget;
     void change.run(() => action(new FormData(form)), () => form.reset());
   }
-  return <Page title={record ? localFormat.format(new Date(record.held)) : 'New meeting'} actions={record && <CopyLink />}>
+  return <Page title={record ? clubDateTime(record.held) : 'New meeting'} actions={record && <CopyLink />}>
     <InlineError>{change.error}</InlineError>
     {record && <div className="split">
       <section className="panel"><h2>Agenda</h2><Markdown source={record.agenda} /></section>
@@ -490,7 +496,7 @@ export function Companies() {
         </section>
         <section className="panel"><h2>Correspondence</h2><ul className="unstyled">{correspondence.filter(item =>
           associated.some(contact => contact.id === item.contact)).map(item => <li className="row" key={item.id}>
-          <div><strong>{item.subject}</strong><p>{item.direction} · {localFormat.format(new Date(item.sent))}</p><p>{item.summary}</p></div>
+          <div><strong>{item.subject}</strong><p>{item.direction} · {clubDateTime(item.sent)}</p><p>{item.summary}</p></div>
         </li>)}</ul>
           {associated.length > 0 && <form className="form" onSubmit={event => submit(event, async values => data(api.from('correspondence').insert({
             contact: values.get('contact'), direction: values.get('direction'), sent: utcValue(values.get('sent')),

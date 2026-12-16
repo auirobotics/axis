@@ -28,8 +28,10 @@ test('Monday includes Sunday, sorts priority, and breaks ties by ID', () => {
 });
 
 test('work dates follow Casablanca midnight across offset changes', () => {
-  assert.equal(localDay(new Date('2026-12-13T23:30:00Z')), '2026-12-14');
+  assert.equal(localDay(new Date('2026-03-25T23:30:00Z')), '2026-03-26');
   assert.equal(localDay(new Date('2026-02-20T23:30:00Z')), '2026-02-20');
+  assert.equal(localDay(new Date('2026-12-13T23:30:00Z')), '2026-12-13');
+  assert.equal(localDay(new Date('2026-12-14T00:00:00Z')), '2026-12-14');
 });
 
 test('auth and credential-looking parameters are never opened as Markdown links', () => {
