@@ -124,3 +124,16 @@ export function useMutation() {
   }, [refresh]);
   return { error, busy, run };
 }
+
+export async function binaryFunction(name: string, body: unknown) {
+  const { data: { session } } = await api.auth.getSession();
+  if (!configured || !session) throw new Error(en.unavailable);
+  const endpoint = new URL('/functions/v1/' + name,url);
+  const response = await fetch(endpoint,{
+    method: 'POST',cache: 'no-store',headers: {
+      'Authorization': 'Bearer ' + session.access_token,'apikey': key,'Content-Type': 'application/json',
+    },body: JSON.stringify(body),
+  });
+  if (!response.ok) throw new Error(en.unavailable);
+  return response.blob();
+}

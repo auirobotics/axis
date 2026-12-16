@@ -36,6 +36,22 @@ Deno.serve(async request => {
     if (raw.length > 4096) return response(413, {}, origin);
     const body = JSON.parse(raw);
     const user = caller(request);
+    if (body.action === 'read-sponsor') {
+      const permission = await user.rpc('sponsor_asset_allowed', { asset_id: body.id });
+      if (permission.error || !permission.data) return response(404, {}, origin);
+      const pointer = await service().rpc('sponsor_asset_object', { asset_id: body.id });
+      if (pointer.error || !pointer.data) return response(404, {}, origin);
+      const bytes = await readMedia(pointer.data.key,pointer.data.bytes);
+      const stillAllowed = await user.rpc('sponsor_asset_allowed',{ asset_id: body.id });
+      if (stillAllowed.error || !stillAllowed.data ||
+        hex(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))) !== pointer.data.digest) {
+        return response(404,{},origin);
+      }
+      return new Response(Uint8Array.from(bytes),{ headers: {
+        'Content-Type': 'image/webp', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': origin,
+        'X-Content-Type-Options': 'nosniff', 'Vary': 'Origin',
+      } });
+    }
     if (body.action === 'stage') {
       const reservation = await user.rpc('reserve_axis_image', {
         image_purpose: body.purpose, parent_id: body.parent, mime_type: body.mime,

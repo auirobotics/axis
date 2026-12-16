@@ -51,6 +51,15 @@ Deno.serve(async request => {
     ]);
     if (!addressLimit.data || !sourceLimit.data) return response(202, generic, origin);
 
+    if (body.action === 'sponsor-invite') {
+      const grant = await caller(request).rpc('grant_sponsor_page',{
+        page_id: body.page, contact_id: body.contact, expires_on: body.expires || null,
+      });
+      if (grant.error || !grant.data) return response(403,{ error: 'Sponsor grant unavailable.' },origin);
+      const contact = await caller(request).from('contacts').select('email').eq('id',body.contact).maybeSingle();
+      const sent = contact.data?.email === email && await sendLogin(email);
+      return response(202,{ grant: grant.data,sent },origin);
+    }
     if (body.action === 'invite') {
       const name = typeof body.display_name === 'string' ? body.display_name.trim() : '';
       if (!name || name.length > 120) return response(400, { error: 'Enter a name.' }, origin);

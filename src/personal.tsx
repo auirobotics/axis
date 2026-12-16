@@ -219,14 +219,15 @@ const csvCell = (value: string) => '"' + (/^[\s]*[=+@-]/.test(value) ? "'" : '')
 export function Settings() {
   const { actor } = useWorkspace();
   const result = useResource('settings', async () => {
-    const [person, profile, preference, devices, identity] = await Promise.all([
+    const [person, profile, preference, devices, identity, privacy] = await Promise.all([
       data<Person>(api.from('people').select('id,name,status').eq('id', actor.person).single()),
       rpc<Profile & { sponsor_consent: boolean; version: number }>('self_profile'),
       data<Preference>(api.from('preferences').select('digest,theme').eq('person', actor.person).single()),
       data<Device[]>(api.from('devices').select('id,auth_session,issued,expires,revoked').eq('person', actor.person).order('issued', { ascending: false })),
       data<Identity>(api.from('identities').select('id,person,email').eq('person', actor.person).single()),
+      rpc<{ kind: string; requested: string; verified: string | null; completed: string | null }[]>('my_privacy_reviews'),
     ]);
-    return { person, profile, preference, devices, identity };
+    return { person, profile, preference, devices, identity, privacy };
   });
   const change = useMutation();
   const [confirmation, setConfirmation] = useState('');
@@ -304,7 +305,13 @@ export function Settings() {
             if (result.error) throw new Error(en.failed);
           }, () => setExportNote('Open the link we send to confirm a new sign-in.'))}>Confirm a new sign-in</button>}
           <p aria-live="polite">{exportNote}</p>
-          <a href={'mailto:' + en.support + '?subject=Axis%20privacy%20request'}>Request erasure</a>
+          <button disabled={change.busy} onClick={() => void change.run(() => rpc('request_privacy_review',{
+            requested_kind: 'erase',
+          }),() => setExportNote('Erasure request recorded for verified Board review.'))}>Request erasure review</button>
+          <ul className="unstyled">{info.privacy.map(entry => <li className="row" key={entry.requested + entry.kind}>
+            <span>{entry.kind === 'erase' ? 'Erasure request' : 'Export request'}</span>
+            <span>{entry.completed ? 'Complete' : entry.verified ? 'Identity verified' : 'Awaiting verification'}</span>
+          </li>)}</ul>
         </section>
       </div>
     </div>
@@ -320,7 +327,7 @@ export function Settings() {
 }
 
 const labels: Record<string, string> = {
-  people: 'People and invitations', audit: 'Activity log', trash: 'Trash', health: 'Health', handover: 'Handover',
+  people: 'People and invitations', privacy: 'Privacy review', audit: 'Activity log', trash: 'Trash', health: 'Health', handover: 'Handover',
 };
 type AuditEntry = { id: string; action: string; object_type: string; created_at: string };
 type TrashEntry = { kind: string; object_id: string; removed: string; expires: string; version: number };
@@ -334,6 +341,7 @@ export function Admin() {
     <nav className="tabs" aria-label="Administration">{Object.entries(labels).map(([key, label]) =>
       <NavLink key={key} to={'/club/admin/' + key}>{label}</NavLink>)}</nav>
     {section === 'people' && <PeopleAdmin />}
+    {section === 'privacy' && <PrivacyAdmin />}
     {section === 'audit' && <Audit />}
     {section === 'trash' && <Trash />}
     {section === 'health' && <Health />}
@@ -460,4 +468,34 @@ function Health() {
     <dt>Last digest</dt><dd>{freshness(result.value.last_digest)}</dd>
     <dt>Last verified backup</dt><dd>{freshness(result.value.last_backup)}</dd>
   </dl></section>;
+}
+
+function PrivacyAdmin() {
+  const { actor } = useWorkspace();
+  const change = useMutation();
+  const review = useResource('privacy admin',async () => {
+    const [cases,people] = await Promise.all([
+      data<{ id: string; person: string; kind: string; requested: string; verified: string | null }[]>(
+        api.from('privacy_cases').select('id,person,kind,requested,verified').is('completed',null).order('requested'),
+      ),
+      data<Person[]>(api.from('people').select('id,name,status').eq('kind','internal').order('name')),
+    ]);
+    return { cases,people };
+  });
+  if (!review.value) return <Status error={review.error} retry={review.retry} />;
+  return <section className="panel">
+    <h2>Open privacy requests</h2><InlineError>{change.error}</InlineError>
+    {review.value.cases.length ? review.value.cases.map(entry => <article className="panel" key={entry.id}>
+      <h3>{review.value!.people.find(person => person.id === entry.person)?.name || 'Member'} · {entry.kind}</h3>
+      {entry.verified ? <p>Identity verified. Follow the club privacy process for completion.</p>
+        : <form className="form" onSubmit={event => {
+          event.preventDefault();
+          const form = new FormData(event.currentTarget);
+          void change.run(() => rpc('verify_privacy_review',{ case_id: entry.id,verification_ref: form.get('evidence') }));
+        }}>
+          <label>Verification reference<input name="evidence" required maxLength={150} /></label>
+          <button disabled={!actor.fresh || change.busy}>Record verification</button>
+        </form>}
+    </article>) : <Empty title="No open privacy requests." />}
+  </section>;
 }

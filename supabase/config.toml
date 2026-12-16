@@ -61,3 +61,10 @@ verify_jwt = false
 
 [functions.media]
 verify_jwt = false
+
+[functions.publication]
+verify_jwt = false
+
+[functions.report]
+verify_jwt = false
+static_files = ["./functions/report/assets/*"]

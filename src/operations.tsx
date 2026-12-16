@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { Link, NavLink, useNavigate, useParams } from 'react-router-dom';
 import { CopyLink, Empty, InlineError, Markdown, Page, Status, Unavailable } from './components.tsx';
 import { api, data, rpc, useMutation, useResource, useWorkspace } from './data.ts';
+import { PrivateImage, uploadImage } from './media.tsx';
 import { localDay } from './domain.ts';
 import { csvRows } from '../supabase/functions/_shared/csv.ts';
 
@@ -99,16 +100,19 @@ export function Events({ history, templates }: { history?: boolean; templates?: 
   const [before, setBefore] = useState('');
   const [draftNote, setDraftNote] = useState('');
   const result = useResource('events:' + (eventId || '') + ':' + Boolean(templates), async () => {
-    const [events, people, activeTemplate, boards] = await Promise.all([
+    const [events, people, activeTemplate, boards, photos] = await Promise.all([
       data<EventRow[]>(api.from('events').select('*').order('starts')),
       data<Person[]>(api.from('people').select('id,name').eq('kind','internal').eq('status','Active').order('name')),
       data<{ title: string; steps: string[] } | null>(api.from('event_templates').select('title,steps').eq('active',true).maybeSingle()),
       data<{ id: string; event: string }[]>(api.from('boards').select('id,event').eq('kind','event')),
+      eventId && eventId !== 'new' ? data<{ id: string; image: string }[]>(
+        api.from('galleries').select('id,image').eq('event',eventId),
+      ) : Promise.resolve([]),
     ]);
-    return { events, people, activeTemplate, boards };
+    return { events, people, activeTemplate, boards, photos };
   });
   if (!result.value) return <Page title="Events"><Status error={result.error} retry={result.retry} /></Page>;
-  const { events, people, activeTemplate, boards } = result.value;
+  const { events, people, activeTemplate, boards, photos } = result.value;
   const entry = events.find(item => item.id === eventId);
   const newEvent = eventId === 'new';
   const tabs = <nav className="tabs" aria-label="Event sections">
@@ -180,6 +184,27 @@ export function Events({ history, templates }: { history?: boolean; templates?: 
           <button onClick={() => void navigator.clipboard.writeText(booking).then(() => setDraftNote('Draft copied.'))
             .catch(() => setDraftNote(booking))}>Copy room booking draft</button>
           <p aria-live="polite">{draftNote}</p>
+          <h2>Event photos</h2>
+          {photos.map(photo => <figure key={photo.id} className="media-preview">
+            <PrivateImage id={photo.image} alt={entry.title + ' event photo'} />
+          </figure>)}
+          <form className="form" onSubmit={event => {
+            event.preventDefault();
+            const form = event.currentTarget;
+            const values = new FormData(form);
+            const file = values.get('photo');
+            if (file instanceof File && values.has('verified')) void change.run(async () => {
+              const image = await uploadImage(file,'event',entry.id,String(values.get('alt')));
+              await rpc('record_image_release',{ image_id: image,sponsor_ok: false,public_ok: false,
+                evidence: values.get('evidence'),subjects: [] });
+            },() => form.reset());
+          }}>
+            <label>Event photo<input name="photo" type="file" accept="image/jpeg,image/png,image/webp" required /></label>
+            <label>Image description<input name="alt" maxLength={500} required /></label>
+            <label>Consent evidence reference<input name="evidence" maxLength={500} required /></label>
+            <label><input name="verified" type="checkbox" required /> Consent for internal use recorded</label>
+            <button disabled={change.busy}>Upload photo</button>
+          </form>
         </section>}
       </div>
     </Page>;
@@ -262,7 +287,7 @@ export function Meetings({ club }: { club?: boolean }) {
       data<Meeting[]>(api.from('meetings').select('*').order('held', { ascending: false })),
       actor.board ? data<Person[]>(api.from('people').select('id,name').eq('status','Active').eq('kind','internal').order('name')) : Promise.resolve([]),
       data<Attendance[]>(api.from('attendance').select('id,person,present').eq('meeting',meetingId && meetingId !== 'new' ? meetingId : '00000000-0000-0000-0000-000000000000')),
-      data<Decision[]>(api.from('decisions').select('id,body,action_task').eq('meeting',meetingId && meetingId !== 'new' ? meetingId : '00000000-0000-0000-0000-000000000000')),
+      meetingId && meetingId !== 'new' ? rpc<Decision[]>('meeting_decisions',{ meeting_id: meetingId }) : Promise.resolve([]),
       actor.board ? data<{ id: string; name: string; boards: { kind: string }[] }[]>(api.from('board_columns')
         .select('id,name,boards!inner(kind)').eq('semantic','todo')) : Promise.resolve([]),
     ]);
@@ -425,7 +450,8 @@ export function Companies() {
     const form = event.currentTarget;
     void change.run(() => action(new FormData(form)), () => form.reset());
   }
-  return <Page title={company?.name || 'New company'} actions={<Link to="/club/sponsors">Sponsor pipeline</Link>}>
+  return <Page title={company?.name || 'New company'} actions={<><Link to="/club/sponsors">Sponsor pipeline</Link>
+      {company && <Link to={'/club/sponsors/' + company.id + '/page'}>Sponsor page</Link>}</>}>
     <InlineError>{change.error}</InlineError>
     <div className="split">
       <form className="panel form" onSubmit={event => {

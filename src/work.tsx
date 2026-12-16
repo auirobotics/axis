@@ -2,12 +2,13 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link, NavLink, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { CopyLink, Empty, InlineError, Markdown, Page, Status, Unavailable } from './components.tsx';
 import { api, data, rpc, useInvalidation, useMutation, useResource, useWorkspace } from './data.ts';
+import { PrivateImage, uploadImage } from './media.tsx';
 import { HelperTask } from './operations.tsx';
 import { dayLabel, localDay, priorities, type Priority } from './domain.ts';
 
 type Person = { id: string; name: string };
 type ProjectRow = { id: string; name: string; slug: string; status: string; description: string;
-  lead: string; archived_at: string | null; version: number };
+  lead: string; cover: string | null; archived_at: string | null; version: number };
 type Milestone = { id: string; project: string; title: string; due: string; completed: string | null; position: number; version: number };
 type ResourceLink = { id: string; kind: string; title: string; href: string; version: number };
 type BoardRow = { id: string; kind: string; project: string | null };
@@ -130,10 +131,13 @@ export function Project() {
   return <Page title={project.name} intro={project.status + (project.archived_at ? ' · Archived' : '')}
     actions={<>{board && <Link className="button primary" to={'/boards/' + board.id}>Open board</Link>}<CopyLink /></>}>
     <nav className="tabs" aria-label="Project sections">{tabs.map(([slug, name]) =>
-      <NavLink key={slug} end to={base + (slug ? '/' + slug : '')}>{name}</NavLink>)}</nav>
+      <NavLink key={slug} end to={base + (slug ? '/' + slug : '')}>{name}</NavLink>)}
+      {(actor.board || project.lead === actor.person) && <NavLink to={base + '/journal'}>Journal</NavLink>}</nav>
     <InlineError>{change.error}</InlineError>
     {!section && <div className="split">
-      <section className="panel"><h2>Overview</h2><Markdown source={project.description || 'No description yet.'} /></section>
+      <section className="panel"><h2>Overview</h2>
+        {project.cover && <div className="media-preview"><PrivateImage id={project.cover} alt={project.name + ' cover photo'} /></div>}
+        <Markdown source={project.description || 'No description yet.'} /></section>
       <section className="panel surface"><h2>Milestones</h2>{projectProgress(milestones)}</section>
     </div>}
     {section === 'milestones' && <>
@@ -217,6 +221,18 @@ export function Project() {
           <label>Description<textarea name="description" defaultValue={project.description} maxLength={12000} /></label>
           <button className="primary" disabled={change.busy}>Save details</button>
         </form>}
+        {canEdit && <form className="form panel" onSubmit={event => {
+          event.preventDefault();
+          const form = event.currentTarget;
+          const fields = new FormData(form);
+          const image = fields.get('image');
+          if (image instanceof File) void change.run(() => uploadImage(image,'project',project.id,String(fields.get('description'))),() => form.reset());
+        }}>
+          <h2>Project cover</h2>
+          <label>Photo<input name="image" type="file" accept="image/jpeg,image/png,image/webp" required /></label>
+          <label>Image description<input name="description" required maxLength={500} /></label>
+          <button disabled={change.busy}>Update cover</button>
+        </form>}
         {actor.board && <form className="form panel" onSubmit={event => {
           event.preventDefault();
           const fields = new FormData(event.currentTarget);
@@ -269,7 +285,7 @@ async function boardData(board: BoardRow, actor: ReturnType<typeof useWorkspace>
     data<Assignment[]>(api.from('assignments').select('id,task,person,tasks!inner(board)').eq('tasks.board', board.id)),
     data<TaskLabel[]>(api.from('task_labels').select('task,label,tasks!inner(board)').eq('tasks.board', board.id)),
     board.project ? rpc<Person[]>('project_people', { project_id: board.project }) : actor.board ? data<Person[]>(
-      api.from('people').select('id,name,roles!inner(role,end)').eq('roles.role', 'Board').is('roles.end', null)
+      api.from('people').select('id,name,roles!inner(role,end)').in('roles.role', board.kind === 'event' ? ['Board','Member'] : ['Board']).is('roles.end', null)
         .eq('status', 'Active').order('name'),
     ) : Promise.resolve([]),
   ]);
@@ -359,6 +375,7 @@ export function Board({ club, list }: { club?: boolean; list?: boolean }) {
       <NavLink to="/club/events">Events</NavLink><NavLink to="/club/meetings">Meetings</NavLink>
       <NavLink to="/club/recruitment">Recruitment</NavLink><NavLink to="/club/sponsors">Sponsors</NavLink>
       <NavLink to="/club/inventory">Inventory</NavLink><NavLink to="/club/finance">Finance</NavLink>
+      <NavLink to="/club/publications">Publications</NavLink><NavLink to="/club/reports">Reports</NavLink>
       <NavLink to="/club/admin/health">Health</NavLink>
     </nav>}
     <nav className="tabs" aria-label="Board layout">

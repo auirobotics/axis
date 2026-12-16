@@ -7,7 +7,7 @@ import { cents, mad } from './operations.tsx';
 import { PrivateImage, uploadImage } from './media.tsx';
 
 type InventoryItem = { id: string; name: string; category: string; location: string; photo: string | null;
-  borrowable: boolean; available: number; version: number };
+  borrowable: boolean; available: number; version: number; threshold: number | null };
 type Loan = { id: string; item: string; borrower: string; units: number; due: string; returned: string | null };
 type Purchase = { id: string; requester: string; item: string; link: string; cost: number; project: string;
   reason: string; state: string; response: string | null; version: number };
@@ -79,7 +79,7 @@ export function Inventory({ club }: { club?: boolean }) {
         <label>Category<input name="category" maxLength={90} defaultValue={entry?.category} required /></label>
         <label>Location<input name="location" maxLength={160} defaultValue={entry?.location} required /></label>
         {!entry && <label>Starting quantity<input name="opening" type="number" min={0} defaultValue={0} required /></label>}
-        <label>Low-stock threshold<input name="threshold" type="number" min={0} defaultValue={0} required /></label>
+        <label>Low-stock threshold<input name="threshold" type="number" min={0} defaultValue={entry?.threshold ?? 0} required /></label>
         <label><input type="checkbox" name="borrowable" defaultChecked={entry?.borrowable ?? true} /> Borrowable</label>
         <button disabled={change.busy}>Save item</button>
       </form>

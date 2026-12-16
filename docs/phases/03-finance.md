@@ -8,6 +8,6 @@ The isolated database tests cover access to loans, requests, receipts and alloca
 
 ## Deviations and release gaps
 
-- Database tests exercised duplicate operations and the last-unit refusal in sequence. Parallel-load, mobile upload, actual R2 signing/re-encoding, readability and recovery remain unverified.
+- The final local suite also exercised two concurrent clients racing for the same unit or funds. Sustained parallel load, mobile upload, hosted R2 signing and re-encoding, receipt readability, and provider recovery remain unverified.
 - Financial reversal preserves physical inventory. Adjust actual stock separately when the equipment itself is returned.
 - Allocation/source lifecycle editing, complete finance audit projections and cross-module archive rules need release coverage.

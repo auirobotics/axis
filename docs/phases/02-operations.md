@@ -9,4 +9,4 @@ The local database tests cover template and decision retry, helper and advisor e
 ## Deviations and release gaps
 
 - Applicant privacy text and the room-booking address must be supplied by the club. The application form disables intake until its approved notice and challenge site key are configured. The booking draft can be copied while the recipient is unavailable.
-- No production Turnstile submission or Outlook calendar and mail-handler checks were run. Consent-protected event galleries, complete operations trash/restore, Board and attendee release-matrix coverage, and real user flows are still unverified.
+- No production Turnstile submission or Outlook calendar and mail-handler checks were run. Hosted verification of event galleries, complete operations trash/restore, Board and attendee release-matrix coverage, and real user flows are still unverified.

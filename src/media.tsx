@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api } from './data.ts';
+import { api, binaryFunction } from './data.ts';
 import { imageDimensions } from '../supabase/functions/_shared/image-format.ts';
 
 async function browserImage(file: File, purpose: string) {
@@ -47,23 +47,22 @@ export async function uploadImage(file: File, purpose: string, parent: string, a
   return complete.data.id;
 }
 
-export function PrivateImage({ id, alt }: { id: string; alt: string }) {
+export function PrivateImage({ id, alt, sponsor }: { id: string; alt: string; sponsor?: boolean }) {
   const [url, setUrl] = useState('');
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let active = true;
     let objectUrl = '';
     setUrl(''); setFailed(false);
-    void api.functions.invoke<Blob>('media', { body: { action: 'read', id } }).then(result => {
+    void binaryFunction('media',{ action: sponsor ? 'read-sponsor' : 'read',id }).then(blob => {
       if (!active) return;
-      if (result.error || !(result.data instanceof Blob)) { setFailed(true); return; }
-      objectUrl = URL.createObjectURL(result.data);
+      objectUrl = URL.createObjectURL(blob);
       setUrl(objectUrl);
     }).catch(() => { if (active) setFailed(true); });
     return () => {
       active = false;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [id]);
+  }, [id,sponsor]);
   return url ? <img src={url} alt={alt} /> : <span role="status">{failed ? 'Image unavailable' : 'Loading image…'}</span>;
 }

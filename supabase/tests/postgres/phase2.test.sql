@@ -50,6 +50,7 @@ select axis_test.ok(public.helper_task(:'helper_card')->>'status' = 'review','he
 select axis_test.ok((select count(*) = 1 from public.meetings where id = :'shared_meeting'),'attendee can read shared meeting');
 select axis_test.ok((select count(*) = 0 from public.meetings where id = :'private_meeting'),'attendee cannot read Board-only minutes');
 select axis_test.ok((select count(*) = 0 from public.decisions where id = :'decision'),'private decision follows meeting');
+select axis_test.denied('select action_task from public.decisions','meeting decisions cannot expose raw task reference');
 select axis_test.ok((select count(*) = 0 from public.companies),'member cannot browse pipeline');
 select axis_test.ok((select count(*) = 0 from public.applications),'member cannot see recruiting records');
 

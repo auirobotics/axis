@@ -8,6 +8,7 @@ import { Icon, InlineError, Logo, Page, Status, Unavailable } from './components
 import { Dashboard, Inbox, MyTasks, Directory, Settings, Admin } from './personal.tsx';
 import { Board, Project, Projects, Task } from './work.tsx';
 import { Finance, Inventory, Requests } from './finance.tsx';
+import { Contributions, JournalScreen, ShareSponsor, SponsorPage } from './sharing.tsx';
 import { Apply } from './apply.tsx';
 import { Calendar, Companies, CompanyImport, Events, Meetings, Recruitment } from './operations.tsx';
 import './style.css';
@@ -50,7 +51,9 @@ function SignIn({ confirm, authenticated }: { confirm?: boolean; authenticated: 
       if (result.error) throw result.error;
       await rpc('register_device');
       authenticated();
-      navigate('/', { replace: true });
+      const returnRoute = sessionStorage.getItem('axis-return');
+      sessionStorage.removeItem('axis-return');
+      navigate(returnRoute && /^\/(s|projects|tasks|boards)\/[a-z0-9/-]+$/.test(returnRoute) ? returnRoute : '/', { replace: true });
     } catch {
       setError('This link is expired, used or unavailable. Request a fresh sign-in link.');
     } finally {
@@ -90,6 +93,7 @@ function App() {
   const { pathname } = useLocation();
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [actor, setActor] = useState<Actor | null>();
+  const [actorOwner,setActorOwner] = useState<string>();
   const [online, setOnline] = useState(navigator.onLine);
   const [problem, setProblem] = useState('');
   const [epoch, setEpoch] = useState(0);
@@ -129,10 +133,12 @@ function App() {
       if (active) {
         setProblem('');
         setActor(result.person ? result : null);
+        setActorOwner(sessionUser);
       }
     }).catch(() => {
       if (active) {
         setActor(null);
+        setActorOwner(sessionUser);
         setProblem('Axis is temporarily unavailable.');
       }
     });
@@ -152,13 +158,16 @@ function App() {
   if (!online) return <main className="fallback" id="main"><Logo /><Status error={en.offline} /></main>;
   if (pathname === '/apply') return <Apply />;
   if (pathname === '/auth/confirm') return <SignIn confirm authenticated={refresh} />;
-  if (session === undefined || (session && actor === undefined)) return <Status />;
-  if (!session) return <SignIn authenticated={refresh} />;
+  if (session === undefined || (session && (actor === undefined || actorOwner !== sessionUser))) return <Status />;
+  if (!session) {
+    if (/^\/(s|projects|tasks|boards)\/[a-z0-9/-]+$/.test(pathname)) sessionStorage.setItem('axis-return',pathname);
+    return <SignIn authenticated={refresh} />;
+  }
   if (!actor) return <main className="fallback" id="main"><Logo />
     <Status error={problem || en.invalidSession} retry={refresh} />
     <button onClick={() => void signOut()}>Return to sign-in</button>
   </main>;
-  return <Workspace.Provider value={{ actor, epoch, refresh, signOut }}>
+  return <Workspace.Provider key={actor.person} value={{ actor, epoch, refresh, signOut }}>
     <Shell actor={actor} signOut={signOut} />
   </Workspace.Provider>;
 }
@@ -178,6 +187,9 @@ function Shell({ actor, signOut }: { actor: Actor; signOut: () => Promise<void> 
     setSignOutError('');
     void signOut().catch((error: Error) => setSignOutError(error.message));
   }
+  const { pathname } = useLocation();
+  const sponsor = /^\/s\/([a-z0-9-]+)$/.exec(pathname);
+  if (actor.external && sponsor) return <SponsorPage slug={sponsor[1]} />;
   if (actor.external) return <main className="fallback" id="main"><Logo />
     <Unavailable /><button onClick={logout}>{en.signOut}</button><InlineError>{signOutError}</InlineError>
   </main>;
@@ -191,7 +203,7 @@ function Shell({ actor, signOut }: { actor: Actor; signOut: () => Promise<void> 
     {actor.board && <NavLink className="more-club" to="/club">{en.clubTitle}</NavLink>}
     <NavLink to="/calendar">Calendar</NavLink>
     <NavLink to="/me/meetings">My meetings</NavLink>
-    {actor.member && <><NavLink to="/me/loans">My loans</NavLink><NavLink to="/me/requests">My requests</NavLink></>}
+    {actor.member && <><NavLink to="/me/loans">My loans</NavLink><NavLink to="/me/requests">My requests</NavLink><NavLink to="/me/contributions">My contributions</NavLink></>}
     <NavLink to="/me/settings">{en.settings}</NavLink>
     <button className="quiet" onClick={logout}>{en.signOut}</button>
     <InlineError>{signOutError}</InlineError>
@@ -221,6 +233,9 @@ function Shell({ actor, signOut }: { actor: Actor; signOut: () => Promise<void> 
         <Route path="/inbox" element={<Inbox />} />
         <Route path="/projects" element={<Projects />} />
         <Route path="/projects/new" element={requireBoard(<Projects create />)} />
+        <Route path="/projects/:projectId/journal" element={<JournalScreen />} />
+        <Route path="/projects/:projectId/journal/new" element={<JournalScreen create />} />
+        <Route path="/journal/:postId" element={<JournalScreen />} />
         <Route path="/projects/:projectId/*" element={<Project />} />
         <Route path="/boards/:boardId" element={<Board />} />
         <Route path="/boards/:boardId/list" element={<Board list />} />
@@ -249,6 +264,10 @@ function Shell({ actor, signOut }: { actor: Actor; signOut: () => Promise<void> 
         <Route path="/club/requests" element={requireBoard(<Requests club />)} />
         <Route path="/club/finance" element={requireBoard(<Finance />)} />
         <Route path="/club/finance/:financeId" element={requireBoard(<Finance />)} />
+        <Route path="/club/sponsors/:companyId/page" element={requireBoard(<ShareSponsor />)} />
+        <Route path="/club/publications" element={requireBoard(<JournalScreen queue />)} />
+        <Route path="/club/reports" element={requireBoard(<Contributions reports />)} />
+        <Route path="/me/contributions" element={requireMember(<Contributions />)} />
         <Route path="/club/admin/:section" element={requireBoard(<Admin />)} />
         <Route path="*" element={<Unavailable />} />
       </Routes>

@@ -24,7 +24,7 @@ export async function readMedia(objectKey: string, size: number) {
     if (!object.Body || object.ContentLength !== size) throw new Error('Unexpected media length.');
     const bytes = await object.Body.transformToByteArray();
     if (bytes.length !== size) throw new Error('Unexpected media length.');
-    return bytes;
+    return Uint8Array.from(bytes);
   } finally {
     client.destroy();
   }

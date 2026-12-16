@@ -161,9 +161,9 @@ revoke all on function axis_private.stock(uuid) from public, anon, authenticated
 
 create function public.inventory_catalogue()
 returns table (id uuid,name text,category text,location text,photo uuid,borrowable boolean,
-  available bigint,version integer)
+  available bigint,version integer,threshold integer)
 language sql stable security definer set search_path = '' as $$
-  select i.id,i.name,i.category,i.location,i.photo,i.borrowable,s.available,i.version
+  select i.id,i.name,i.category,i.location,i.photo,i.borrowable,s.available,i.version,case when axis_private.is_board() then i.threshold end
   from public.items i cross join lateral axis_private.stock(i.id) s
   where (select axis_private.is_member()) and i.deleted_at is null order by i.name,i.id;
 $$;
