@@ -1,0 +1,243 @@
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import type { Session } from '@supabase/supabase-js';
+import { en } from './catalog.ts';
+import { api, configured, data, rpc, useInvalidation, useResource, Workspace, type Actor } from './data.ts';
+import { Icon, InlineError, Logo, Page, Status, Unavailable } from './components.tsx';
+import { Dashboard, Inbox, MyTasks, Directory, Settings, Admin } from './personal.tsx';
+import { Board, Project, Projects, Task } from './work.tsx';
+import './style.css';
+
+let confirmationToken: string | null = null;
+if (location.pathname === '/auth/confirm') {
+  const fragment = new URLSearchParams(location.hash.slice(1));
+  confirmationToken = fragment.get('token_hash');
+  if (location.hash || location.search) history.replaceState(history.state, '', location.pathname);
+}
+
+function SignIn({ confirm, authenticated }: { confirm?: boolean; authenticated: () => void }) {
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const navigate = useNavigate();
+  async function request(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    const email = String(new FormData(event.currentTarget).get('email') || '');
+    try {
+      if (!configured) throw new Error();
+      const result = await api.functions.invoke('identity', { body: { action: 'login', email } });
+      if (result.error) throw result.error;
+      setMessage(en.submitted);
+    } catch {
+      setError('Axis couldn’t request a link right now. Try again in a moment.');
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function redeem() {
+    setBusy(true);
+    setError('');
+    try {
+      if (!confirmationToken || !configured) throw new Error();
+      const result = await api.auth.verifyOtp({ token_hash: confirmationToken, type: 'email' });
+      confirmationToken = null;
+      if (result.error) throw result.error;
+      await rpc('register_device');
+      authenticated();
+      navigate('/', { replace: true });
+    } catch {
+      setError('This link is expired, used or unavailable. Request a fresh sign-in link.');
+    } finally {
+      setBusy(false);
+    }
+  }
+  return <main className="sign-in" id="main">
+    <header className="sign-in-brand"><Logo /></header>
+    <div className="sign-in-content">
+      <section className="sign-in-title">
+        <p className="eyebrow">AUI Robotics Club</p>
+        <h1>Axis</h1>
+        <p>Projects and club operations.</p>
+      </section>
+      <section className="sign-in-form">
+        <h2>{confirm ? 'Confirm sign-in' : 'Sign in'}</h2>
+        {confirm ? <>
+          <p>Confirm to open Axis on this device.</p>
+          {confirmationToken && <button className="primary" disabled={busy} onClick={() => void redeem()}>
+            {busy ? 'Confirming…' : 'Confirm sign-in'}
+          </button>}
+          {!confirmationToken && !error && <p>This link is unavailable.</p>}
+          <p><Link to="/sign-in">Request a fresh link</Link></p>
+        </> : <form onSubmit={request} className="form">
+          <label>Invited email address<input name="email" type="email" autoComplete="email" required maxLength={254} /></label>
+          <button className="primary" disabled={busy}>{busy ? 'Requesting…' : 'Send sign-in link'}</button>
+          <p role="status">{message}</p>
+        </form>}
+        <InlineError>{error}</InlineError>
+      </section>
+    </div>
+    <footer><a href={'mailto:' + en.support}>Contact AUI Robotics Club</a></footer>
+  </main>;
+}
+
+function App() {
+  const { pathname } = useLocation();
+  const [session, setSession] = useState<Session | null | undefined>(undefined);
+  const [actor, setActor] = useState<Actor | null>();
+  const [online, setOnline] = useState(navigator.onLine);
+  const [problem, setProblem] = useState('');
+  const [epoch, setEpoch] = useState(0);
+  const refresh = useCallback(() => setEpoch(value => value + 1), []);
+  const sessionUser = session?.user.id;
+  useEffect(() => {
+    void api.auth.getSession().then(({ data }) => setSession(data.session));
+    const { data: { subscription } } = api.auth.onAuthStateChange((_kind, updated) => {
+      setSession(updated);
+    });
+    function syncOnline() {
+      setActor(undefined);
+      setOnline(navigator.onLine);
+      refresh();
+    }
+    function foreground() { if (!document.hidden) refresh(); }
+    window.addEventListener('online', syncOnline);
+    window.addEventListener('offline', syncOnline);
+    document.addEventListener('visibilitychange', foreground);
+    const accessCheck = window.setInterval(foreground, 60_000);
+    return () => {
+      subscription.unsubscribe();
+      window.removeEventListener('online', syncOnline);
+      window.removeEventListener('offline', syncOnline);
+      document.removeEventListener('visibilitychange', foreground);
+      window.clearInterval(accessCheck);
+    };
+  }, [refresh]);
+
+  useEffect(() => {
+    if (!sessionUser || !online) {
+      setActor(null);
+      return;
+    }
+    let active = true;
+    void rpc<Actor>('axis_context').then(result => {
+      if (active) {
+        setProblem('');
+        setActor(result.person ? result : null);
+      }
+    }).catch(() => {
+      if (active) {
+        setActor(null);
+        setProblem('Axis is temporarily unavailable.');
+      }
+    });
+    return () => { active = false; };
+  }, [sessionUser, session?.access_token, epoch, online]);
+
+  const signOut = useCallback(async () => {
+    if (navigator.onLine) {
+      try { await rpc('revoke_device'); } catch { /* Auth also removes its server session. */ }
+    }
+    const result = await api.auth.signOut({ scope: 'local' });
+    if (result.error && navigator.onLine) throw new Error('Sign-out failed. Try again.');
+    setActor(null);
+    setSession(null);
+  }, []);
+
+  if (!online) return <main className="fallback" id="main"><Logo /><Status error={en.offline} /></main>;
+  if (pathname === '/auth/confirm') return <SignIn confirm authenticated={refresh} />;
+  if (session === undefined || (session && actor === undefined)) return <Status />;
+  if (!session) return <SignIn authenticated={refresh} />;
+  if (!actor) return <main className="fallback" id="main"><Logo />
+    <Status error={problem || en.invalidSession} retry={refresh} />
+    <button onClick={() => void signOut()}>Return to sign-in</button>
+  </main>;
+  return <Workspace.Provider value={{ actor, epoch, refresh, signOut }}>
+    <Shell actor={actor} signOut={signOut} />
+  </Workspace.Provider>;
+}
+
+function Shell({ actor, signOut }: { actor: Actor; signOut: () => Promise<void> }) {
+  useInvalidation('axis:person:' + actor.person);
+  const theme = useResource('theme:' + actor.person, async () => actor.internal
+    ? data<{ theme: string } | null>(api.from('preferences').select('theme').eq('person', actor.person).maybeSingle())
+    : null);
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme.value?.theme || 'system';
+    return () => { delete document.documentElement.dataset.theme; };
+  }, [theme.value]);
+  const [signOutError, setSignOutError] = useState('');
+  const [more, setMore] = useState(false);
+  function logout() {
+    setSignOutError('');
+    void signOut().catch((error: Error) => setSignOutError(error.message));
+  }
+  if (actor.external) return <main className="fallback" id="main"><Logo />
+    <Unavailable /><button onClick={logout}>{en.signOut}</button><InlineError>{signOutError}</InlineError>
+  </main>;
+  const links = [
+    ...(actor.member ? [{ to: '/me/tasks', label: en.taskTitle, icon: 'tasks' as const }] : []),
+    { to: '/projects', label: en.projectTitle, icon: 'projects' as const },
+    { to: '/inbox', label: en.inboxTitle, icon: 'inbox' as const },
+  ];
+  const sideFooter = <>
+    {actor.member && <NavLink to="/members">{en.members}</NavLink>}
+    {actor.board && <NavLink className="more-club" to="/club">{en.clubTitle}</NavLink>}
+    <NavLink to="/me/settings">{en.settings}</NavLink>
+    <button className="quiet" onClick={logout}>{en.signOut}</button>
+    <InlineError>{signOutError}</InlineError>
+  </>;
+  const requireBoard = (element: ReactNode) => actor.board ? element : <Unavailable />;
+  const requireMember = (element: ReactNode) => actor.member ? element : <Unavailable />;
+  return <div className="layout">
+    <a className="skip" href="#main">Skip to content</a>
+    <aside className="rail">
+      <Link className="product" to="/" aria-label="Axis dashboard">Axis</Link>
+      <nav aria-label="Workspace">
+        {actor.member && <NavLink to="/" end><Icon name="home" />{en.home}</NavLink>}
+        {links.map(link => <NavLink key={link.to} to={link.to}><Icon name={link.icon} />{link.label}</NavLink>)}
+        {actor.board && <NavLink to="/club"><Icon name="club" />{en.clubTitle}</NavLink>}
+      </nav>
+      <div className="rail-bottom">{sideFooter}<Logo /></div>
+    </aside>
+    <header className="mobile-header"><Link className="product" to="/">Axis</Link><Logo /></header>
+    <main id="main" className="main-content" tabIndex={-1}>
+      <Routes>
+        <Route index element={actor.member ? <Dashboard /> : <Navigate to="/projects" replace />} />
+        <Route path="/sign-in" element={<Navigate to="/" replace />} />
+        <Route path="/me/tasks" element={requireMember(<MyTasks />)} />
+        <Route path="/me/settings" element={<Settings />} />
+        <Route path="/members" element={requireMember(<Directory />)} />
+        <Route path="/members/:personId" element={requireMember(<Directory />)} />
+        <Route path="/inbox" element={<Inbox />} />
+        <Route path="/projects" element={<Projects />} />
+        <Route path="/projects/new" element={requireBoard(<Projects create />)} />
+        <Route path="/projects/:projectId/*" element={<Project />} />
+        <Route path="/boards/:boardId" element={<Board />} />
+        <Route path="/boards/:boardId/list" element={<Board list />} />
+        <Route path="/tasks/:taskId" element={<Task />} />
+        <Route path="/club" element={requireBoard(<Board club />)} />
+        <Route path="/club/admin/:section" element={requireBoard(<Admin />)} />
+        <Route path="*" element={<Unavailable />} />
+      </Routes>
+    </main>
+    {more && <nav className="mobile-more" aria-label="More destinations" onClick={() => setMore(false)}>
+      {sideFooter}
+    </nav>}
+    <nav className="mobile-nav" aria-label="Workspace">
+      {links.map(link => <NavLink key={link.to} to={link.to} onClick={() => setMore(false)}>
+        <Icon name={link.icon} />{link.label}
+      </NavLink>)}
+      <button type="button" aria-expanded={more} onClick={() => setMore(value => !value)}>
+        <Icon name="more" />More
+      </button>
+    </nav>
+  </div>;
+}
+
+createRoot(document.getElementById('root')!).render(<BrowserRouter><App /></BrowserRouter>);
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  void navigator.serviceWorker.register('/sw.js').catch(() => {});
+}

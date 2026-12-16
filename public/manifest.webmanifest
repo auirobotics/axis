@@ -1,0 +1,13 @@
+{
+  "name": "Axis | AUI Robotics Club",
+  "short_name": "Axis",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#222222",
+  "lang": "en",
+  "icons": [
+    { "src": "/brand/apple-touch-icon.png", "sizes": "180x180", "type": "image/png", "purpose": "any" }
+  ]
+}
