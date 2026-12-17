@@ -5,6 +5,7 @@ import { api, binaryFunction, data, rpc, useMutation, useResource, useWorkspace 
 import { dayLabel, localDay } from './domain.ts';
 import { PrivateImage, uploadImage } from './media.tsx';
 import { journalFiles } from '../supabase/functions/_shared/journal.ts';
+import { Button, ButtonLink, Card, Checkbox, FileInput, FormField, Input, Progress, Select, Textarea } from './components/ui/index.tsx';
 
 type Journal = { id: string; project: string; website_project: string; author: string; slug: string; byline: string;
   title: string; summary: string; body: string; dated: string; revision: number; state: string;
@@ -22,7 +23,7 @@ export function SponsorPage({ slug }: { slug: string }) {
   const [error,setError] = useState('');
   const result = useResource('sponsor:' + slug,() => rpc<SponsorView | null>('sponsor_page',{ page_slug: slug }));
   return <main className="sign-in" id="main">
-    <header className="page-heading"><Logo /><button onClick={() => void signOut().catch(() => setError('Sign-out unavailable. Try again.'))}>Sign out</button></header>
+    <header className="page-heading"><Logo /><Button onClick={() => void signOut().catch(() => setError('Sign-out unavailable. Try again.'))}>Sign out</Button></header>
     <InlineError>{error}</InlineError>
     {result.value === null ? <p>Unavailable or no longer shared.</p> : !result.value
       ? <Status error={result.error} retry={result.retry} /> : <SponsorContent value={result.value} />}
@@ -31,23 +32,23 @@ export function SponsorPage({ slug }: { slug: string }) {
 
 function SponsorContent({ value }: { value: SponsorView }) {
   return <Page title={value.heading} intro={'As of ' + dayLabel(value.as_of.slice(0,10))}>
-    <section className="panel"><h2>Project progress</h2>
-      {value.projects.length ? <div className="project-grid">{value.projects.map(project => <article className="project-card" key={project.name}>
+    <Card as="section"><h2>Project progress</h2>
+      {value.projects.length ? <div className="project-grid">{value.projects.map(project => <Card as="article" styleType="tile" className="project-card" key={project.name}>
         <h3>{project.name}</h3><p>{project.done} of {project.total} milestones complete</p>
-        {project.total > 0 && <progress max={project.total} value={project.done} aria-label={project.name + ' progress'} />}
-      </article>)}</div> : <Empty title="No published project updates yet." />}
-    </section>
+        {project.total > 0 && <Progress max={project.total} value={project.done} aria-label={project.name + ' progress'} />}
+      </Card>)}</div> : <Empty title="No published project updates yet." />}
+    </Card>
     {value.images.length > 0 && <section className="project-grid" aria-label="Approved images">
-      {value.images.map(photo => <figure className="project-card media-preview" key={photo.asset}>
+      {value.images.map(photo => <Card as="figure" styleType="tile" className="project-card media-preview" key={photo.asset}>
         <PrivateImage id={photo.asset} alt={photo.alt} sponsor /><figcaption>{photo.alt}</figcaption>
-      </figure>)}
+      </Card>)}
     </section>}
-    {value.journal.length > 0 && <section className="panel"><h2>Journal excerpts</h2>
+    {value.journal.length > 0 && <Card as="section"><h2>Journal excerpts</h2>
       {value.journal.map((entry,index) => <article key={index}><h3>{entry.title}</h3><p>{entry.excerpt}</p></article>)}
-    </section>}
-    {value.people.length > 0 && <section className="panel"><h2>Contributors</h2><ul>
+    </Card>}
+    {value.people.length > 0 && <Card as="section"><h2>Contributors</h2><ul>
       {value.people.map((person,index) => <li key={index}>{person.name} · {person.contribution}</li>)}
-    </ul></section>}
+    </ul></Card>}
   </Page>;
 }
 
@@ -72,7 +73,7 @@ export function JournalScreen({ queue, create }: { queue?: boolean; create?: boo
   const post = posts.find(row => row.id === postId);
   if (postId && !post) return <Unavailable />;
   if (!post && !create) return <Page title={queue ? 'Publication review' : 'Project journal'} actions={projectId &&
-    <Link className="button primary" to={'/projects/' + projectId + '/journal/new'}>New build log</Link>}>
+    <ButtonLink variant="primary" to={'/projects/' + projectId + '/journal/new'}>New build log</ButtonLink>}>
     {posts.length ? <ul className="unstyled">{posts.map(row => <li key={row.id} className="row">
       <Link to={'/journal/' + row.id}>{row.title}</Link><span>{row.state} · Revision {row.revision}</span>
     </li>)}</ul> : <Empty title="No journal entries." />}
@@ -94,7 +95,7 @@ export function JournalScreen({ queue, create }: { queue?: boolean; create?: boo
   return <Page title={post?.title || 'New build log'} intro={post && ('Revision ' + post.revision + ' · ' + post.state)} actions={post && <CopyLink />}>
     <InlineError>{change.error}</InlineError><p role="status">{message}</p>
     {post?.review_note && <p>{post.review_note}</p>}
-    {editable && <form className="form panel" onSubmit={event => {
+    {editable && <Card as="form" className="form" onSubmit={event => {
       event.preventDefault();
       const form = new FormData(event.currentTarget);
       const value = {
@@ -108,19 +109,19 @@ export function JournalScreen({ queue, create }: { queue?: boolean; create?: boo
           expected: post?.version || null,details: { ...value,website_project: value.project } });
       },id => navigate('/journal/' + id));
     }}>
-      <label>Title<input name="title" defaultValue={post?.title} required maxLength={180} /></label>
-      <label>Journal slug<input name="slug" defaultValue={post?.slug} required maxLength={90} pattern="[a-z0-9]+(-[a-z0-9]+)*" /></label>
-      <label>Published project slug<input name="website_project" defaultValue={post?.website_project} required pattern="[a-z0-9]+(-[a-z0-9]+)*" /></label>
-      <label>Public byline<input name="byline" defaultValue={post?.byline} required maxLength={120} /></label>
-      <label>Publication date<input name="date" type="date" defaultValue={post?.dated || localDay()} required /></label>
-      <label>Summary<textarea name="summary" defaultValue={post?.summary} required maxLength={320} /></label>
-      <label>Markdown body<textarea name="body" defaultValue={post?.body} required maxLength={40000} rows={12} /></label>
-      <button className="primary" disabled={change.busy}>Save draft</button>
-    </form>}
-    {post && <section className="panel"><h2>Preview</h2><p>{post.summary}</p><Markdown source={post.body} /></section>}
-    {post && (editable || attachments.length > 0) && <section className="panel">
+      <FormField label="Title"><Input name="title" defaultValue={post?.title} required maxLength={180} /></FormField>
+      <FormField label="Journal slug"><Input name="slug" defaultValue={post?.slug} required maxLength={90} pattern="[a-z0-9]+(-[a-z0-9]+)*" /></FormField>
+      <FormField label="Published project slug"><Input name="website_project" defaultValue={post?.website_project} required pattern="[a-z0-9]+(-[a-z0-9]+)*" /></FormField>
+      <FormField label="Public byline"><Input name="byline" defaultValue={post?.byline} required maxLength={120} /></FormField>
+      <FormField label="Publication date"><Input name="date" type="date" defaultValue={post?.dated || localDay()} required /></FormField>
+      <FormField label="Summary"><Textarea name="summary" defaultValue={post?.summary} required maxLength={320} /></FormField>
+      <FormField label="Markdown body"><Textarea name="body" defaultValue={post?.body} required maxLength={40000} rows={12} /></FormField>
+      <Button variant="primary" loading={change.busy}>Save draft</Button>
+    </Card>}
+    {post && <Card as="section"><h2>Preview</h2><p>{post.summary}</p><Markdown source={post.body} /></Card>}
+    {post && (editable || attachments.length > 0) && <Card as="section">
       <h2>Journal photos</h2>
-      {attachments.map(row => <article className="panel media-preview" key={row.id}>
+      {attachments.map(row => <Card as="article" className="media-preview" key={row.id}>
         <PrivateImage id={row.image} alt="Journal attachment" />
         {actor.board && <form className="form" onSubmit={event => {
           event.preventDefault();
@@ -128,41 +129,41 @@ export function JournalScreen({ queue, create }: { queue?: boolean; create?: boo
           void change.run(() => rpc('record_image_release',{ image_id: row.image,sponsor_ok: form.has('sponsor'),
             public_ok: form.has('public'),evidence: form.get('evidence'),subjects: [] }));
         }}>
-          <label>Release evidence reference<input name="evidence" required maxLength={500} /></label>
-          <label><input type="checkbox" name="public" /> Verified public release for this image and every identifiable person</label>
-          <label><input type="checkbox" name="sponsor" /> Separately approved for sponsor sharing</label>
-          <button disabled={change.busy}>Record release</button>
+          <FormField label="Release evidence reference"><Input name="evidence" required maxLength={500} /></FormField>
+          <FormField checkbox label="Verified public release for this image and every identifiable person"><Checkbox name="public" /></FormField>
+          <FormField checkbox label="Separately approved for sponsor sharing"><Checkbox name="sponsor" /></FormField>
+          <Button disabled={change.busy}>Record release</Button>
         </form>}
-      </article>)}
+      </Card>)}
       {editable && <form className="form" onSubmit={event => {
         event.preventDefault();
         const form = event.currentTarget;
         const fields = new FormData(form);
         const image = fields.get('image');
         if (image instanceof File) void change.run(() => uploadImage(image,'journal',post.id,String(fields.get('alt'))),() => form.reset());
-      }}><label>Image<input name="image" type="file" accept="image/jpeg,image/png,image/webp" required /></label>
-        <label>Image description<input name="alt" required maxLength={500} /></label><button disabled={change.busy}>Add image</button></form>}
-    </section>}
-    {post && editable && <button className="primary" disabled={change.busy} onClick={() => action('submit')}>Submit for Board review</button>}
-    {post && actor.board && post.state === 'submitted' && <form className="panel form" onSubmit={event => {
+      }}><FormField label="Image"><FileInput name="image" accept="image/jpeg,image/png,image/webp" required /></FormField>
+        <FormField label="Image description"><Input name="alt" required maxLength={500} /></FormField><Button disabled={change.busy}>Add image</Button></form>}
+    </Card>}
+    {post && editable && <Button variant="primary" loading={change.busy} onClick={() => action('submit')}>Submit for Board review</Button>}
+    {post && actor.board && post.state === 'submitted' && <Card as="form" className="form" onSubmit={event => {
       event.preventDefault();
       const form = new FormData(event.currentTarget);
       if (form.get('decision') === 'approve') action('approve','',form.has('reviewed'));
       else action('return',String(form.get('note') || ''));
     }}>
       <h2>Review revision {post.revision}</h2>
-      <label>Decision<select name="decision"><option value="return">Return for changes</option><option value="approve">Approve exact revision</option></select></label>
-      <label>Review notes<textarea name="note" maxLength={3000} /></label>
-      <label><input type="checkbox" name="reviewed" />I reviewed the linked project, public destinations, captions and image rights</label>
-      <button className="primary" disabled={change.busy}>Save decision</button>
-    </form>}
-    {post && actor.board && ['approved','failed','open','merged','live'].includes(post.state) && <section className="panel">
+      <FormField label="Decision"><Select name="decision"><option value="return">Return for changes</option><option value="approve">Approve exact revision</option></Select></FormField>
+      <FormField label="Review notes"><Textarea name="note" maxLength={3000} /></FormField>
+      <FormField checkbox label="I reviewed the linked project, public destinations, captions and image rights"><Checkbox name="reviewed" /></FormField>
+      <Button variant="primary" loading={change.busy}>Save decision</Button>
+    </Card>}
+    {post && actor.board && ['approved','failed','open','merged','live'].includes(post.state) && <Card as="section">
       <h2>Website pull request</h2>
       {publication?.pr ? <a href={publication.pr} rel="noreferrer">Open pull request</a>
-        : <button className="primary" disabled={change.busy} onClick={() => gitAction('publish')}>Open website pull request</button>}
-      {publication?.pr && <button disabled={change.busy} onClick={() => gitAction('status')}>Refresh status</button>}
+        : <Button variant="primary" loading={change.busy} onClick={() => gitAction('publish')}>Open website pull request</Button>}
+      {publication?.pr && <Button disabled={change.busy} onClick={() => gitAction('status')}>Refresh status</Button>}
       {publication && <p>{publication.state} · CI {publication.ci || 'unknown'} · Deployment {publication.deployment || 'unknown'}</p>}
-    </section>}
+    </Card>}
   </Page>;
 }
 
@@ -208,26 +209,26 @@ export function ShareSponsor() {
   return <Page title={company.name + ' sponsor page'} actions={<Link to={'/club/sponsors/' + company.id}>Company</Link>}>
     <InlineError>{change.error}</InlineError><p role="status">{confirmation}</p>
     <div className="split">
-      <form className="panel form" onSubmit={previewOrPublish}>
+      <Card as="form" className="form" onSubmit={previewOrPublish}>
         <h2>Approved revision</h2>
-        <label>Page link slug<input name="slug" required defaultValue={page?.slug} pattern="[a-z0-9]+(-[a-z0-9]+)*" maxLength={90} /></label>
-        <label>Heading<input name="heading" defaultValue={company.name + ' update'} required maxLength={180} /></label>
-        <label>Funded projects<select name="projects" multiple>{projects.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-        <label>Published journal excerpts<select name="posts" multiple>{posts.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
-        <label>Consenting contributor<select name="person"><option value="">None</option>{people.map(item =>
-          <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-        <label>Contribution description<input name="contribution" maxLength={320} /></label>
-        <label>Approved photo record IDs<input name="images" /></label>
-        <label><input type="checkbox" name="reviewed" /> I reviewed the exact content and current consent for this sponsor</label>
-        <div className="actions"><button value="preview">Preview selection</button>
-          <button className="primary" disabled={change.busy}>Approve revision</button></div>
-      </form>
+        <FormField label="Page link slug"><Input name="slug" required defaultValue={page?.slug} pattern="[a-z0-9]+(-[a-z0-9]+)*" maxLength={90} /></FormField>
+        <FormField label="Heading"><Input name="heading" defaultValue={company.name + ' update'} required maxLength={180} /></FormField>
+        <FormField label="Funded projects"><Select name="projects" multiple>{projects.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</Select></FormField>
+        <FormField label="Published journal excerpts"><Select name="posts" multiple>{posts.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</Select></FormField>
+        <FormField label="Consenting contributor"><Select name="person"><option value="">None</option>{people.map(item =>
+          <option key={item.id} value={item.id}>{item.name}</option>)}</Select></FormField>
+        <FormField label="Contribution description"><Input name="contribution" maxLength={320} /></FormField>
+        <FormField label="Approved photo record IDs"><Input name="images" /></FormField>
+        <FormField checkbox label="I reviewed the exact content and current consent for this sponsor"><Checkbox name="reviewed" /></FormField>
+        <div className="actions"><Button value="preview">Preview selection</Button>
+          <Button variant="primary" loading={change.busy}>Approve revision</Button></div>
+      </Card>
       <div>
-        {preview && <section className="panel surface"><h2>{preview.heading}</h2><ul>{preview.projects.map(name => <li key={name}>{name}</li>)}</ul></section>}
-        {page && <section className="panel"><h2>Share this page</h2>
+        {preview && <Card as="section" className="surface"><h2>{preview.heading}</h2><ul>{preview.projects.map(name => <li key={name}>{name}</li>)}</ul></Card>}
+        {page && <Card as="section"><h2>Share this page</h2>
           <p>{location.origin + '/s/' + page.slug}</p>
-          <button onClick={() => void navigator.clipboard.writeText(location.origin + '/s/' + page.slug)
-            .then(() => setConfirmation('Sponsor link copied.')).catch(() => setConfirmation('Copy the displayed sponsor address.'))}>Copy sponsor link</button>
+          <Button onClick={() => void navigator.clipboard.writeText(location.origin + '/s/' + page.slug)
+            .then(() => setConfirmation('Sponsor link copied.')).catch(() => setConfirmation('Copy the displayed sponsor address.'))}>Copy sponsor link</Button>
           <form className="form" onSubmit={event => {
             event.preventDefault();
             const form = new FormData(event.currentTarget);
@@ -240,18 +241,18 @@ export function ShareSponsor() {
               return result.data;
             },value => setConfirmation(value?.sent ? 'Sponsor invitation sent.' : 'Sponsor grant saved. Check invitation delivery.'));
           }}>
-            <label>Company contact<select name="contact" required><option value="">Select contact</option>
+            <FormField label="Company contact"><Select name="contact" required><option value="">Select contact</option>
               {contacts.map(contact => <option key={contact.id} value={contact.id}>{contact.name}</option>)}
-            </select></label>
-            <label>Expiry, optional<input name="expires" type="date" /></label>
-            <button disabled={change.busy || !actor.fresh}>Grant access and send link</button>
+            </Select></FormField>
+            <FormField label="Expiry, optional"><Input name="expires" type="date" /></FormField>
+            <Button disabled={change.busy || !actor.fresh}>Grant access and send link</Button>
           </form>
           <ul className="unstyled">{grants.map(grant => <li className="row" key={grant.id}>
             <span>{contacts.find(item => item.id === grant.contact)?.name || 'Contact'}</span>
-            {grant.revoked ? <span>Revoked</span> : <button disabled={!actor.fresh || change.busy} onClick={() =>
-              void change.run(() => rpc('revoke_sponsor_grant',{ grant_id: grant.id }))}>Revoke</button>}
+            {grant.revoked ? <span>Revoked</span> : <Button disabled={!actor.fresh || change.busy} onClick={() =>
+              void change.run(() => rpc('revoke_sponsor_grant',{ grant_id: grant.id }))}>Revoke</Button>}
           </li>)}</ul>
-        </section>}
+        </Card>}
       </div>
     </div>
   </Page>;
@@ -273,7 +274,7 @@ export function Contributions({ reports }: { reports?: boolean }) {
     <InlineError>{change.error}</InlineError>
     {!roster.value && <Status error={roster.error} retry={roster.retry} />}
     <div className="split">
-      <form className="panel form" onSubmit={event => {
+      <Card as="form" className="form" onSubmit={event => {
         event.preventDefault();
         const form = new FormData(event.currentTarget);
         void change.run(() => rpc<typeof summary>('contribution_summary',{
@@ -281,18 +282,18 @@ export function Contributions({ reports }: { reports?: boolean }) {
         }),setSummary);
       }}>
         <h2>Contribution summary</h2>
-        {reports && <label>Member<select name="person" required><option value="">Select member</option>{roster.value?.people.map(person =>
-          <option key={person.id} value={person.id}>{person.name}</option>)}</select></label>}
-        <label>From<input name="from" type="date" required /></label>
-        <label>Through<input name="through" type="date" defaultValue={localDay()} required /></label>
-        <button className="primary" disabled={change.busy}>Calculate</button>
+        {reports && <FormField label="Member"><Select name="person" required><option value="">Select member</option>{roster.value?.people.map(person =>
+          <option key={person.id} value={person.id}>{person.name}</option>)}</Select></FormField>}
+        <FormField label="From"><Input name="from" type="date" required /></FormField>
+        <FormField label="Through"><Input name="through" type="date" defaultValue={localDay()} required /></FormField>
+        <Button variant="primary" loading={change.busy}>Calculate</Button>
         {summary && <dl>
           <dt>Credited completed tasks</dt><dd>{summary.tasks}</dd><dt>Hours</dt>
           <dd>{summary.minutes === null ? 'Not logged' : (summary.minutes / 60).toFixed(2)}</dd>
           <dt>Completed events</dt><dd>{summary.events}</dd><dt>Projects joined</dt><dd>{summary.projects}</dd>
         </dl>}
-      </form>
-      {reports && <form className="panel form" onSubmit={event => {
+      </Card>
+      {reports && <Card as="form" className="form" onSubmit={event => {
         event.preventDefault();
         const form = new FormData(event.currentTarget);
         const financial = form.get('report') === 'financial';
@@ -305,14 +306,14 @@ export function Contributions({ reports }: { reports?: boolean }) {
         });
       }}>
         <h2>Sponsor reports</h2>
-        <label>Company<select name="company" required><option value="">Select sponsor</option>{roster.value?.companies.map(company =>
-          <option key={company.id} value={company.id}>{company.name}</option>)}</select></label>
-        <label>From<input name="from" type="date" required /></label>
-        <label>Through<input name="through" type="date" defaultValue={localDay()} required /></label>
-        <label>Report<select name="report"><option value="financial">Financial PDF for Board</option>
-          <option value="summary">Approved no-money summary</option></select></label>
-        <button className="primary" disabled={change.busy}>Generate PDF</button>
-      </form>}
+        <FormField label="Company"><Select name="company" required><option value="">Select sponsor</option>{roster.value?.companies.map(company =>
+          <option key={company.id} value={company.id}>{company.name}</option>)}</Select></FormField>
+        <FormField label="From"><Input name="from" type="date" required /></FormField>
+        <FormField label="Through"><Input name="through" type="date" defaultValue={localDay()} required /></FormField>
+        <FormField label="Report"><Select name="report"><option value="financial">Financial PDF for Board</option>
+          <option value="summary">Approved no-money summary</option></Select></FormField>
+        <Button variant="primary" loading={change.busy}>Generate PDF</Button>
+      </Card>}
     </div>
   </Page>;
 }

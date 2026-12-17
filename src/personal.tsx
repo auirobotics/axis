@@ -1,9 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link, NavLink, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { en } from './catalog.ts';
 import { CopyLink, Empty, InlineError, Page, Status, Unavailable } from './components.tsx';
 import { api, data, rpc, useMutation, useResource, useWorkspace } from './data.ts';
 import { clubTimeZone, dayLabel, localDay, priorities, taskGroups, type Priority } from './domain.ts';
+import { Badge, Button, ButtonLink, Card, Checkbox, FormField, Input, NavigationLink, Select, Subnav } from './components/ui/index.tsx';
 
 type TaskSummary = { id: string; title: string; due: string | null; priority: Priority; version: number };
 type ProjectSummary = { id: string; name: string; slug: string; status: string; archived_at: string | null };
@@ -20,8 +21,8 @@ function TaskRow({ entry }: { entry: TaskSummary }) {
   return <li className="row">
     <Link className="row-title" to={'/tasks/' + entry.id} dir="auto">{entry.title}</Link>
     <div className="actions">
-      <span className={entry.priority === 'Urgent' ? 'urgent' : undefined}>{entry.priority}</span>
-      <span className={overdue ? 'urgent' : undefined}>{entry.due ? dayLabel(entry.due) : 'No date'}</span>
+      <Badge urgent={entry.priority === 'Urgent'}>{entry.priority}</Badge>
+      <span>{overdue && <Badge urgent>Overdue</Badge>} {entry.due ? dayLabel(entry.due) : 'No date'}</span>
     </div>
   </li>;
 }
@@ -43,26 +44,26 @@ export function Dashboard() {
   const groups = taskGroups(info.cards);
   const next = groups.slice(0, 3).flatMap(group => group.entries).slice(0, 6);
   const active = info.projects.filter(project => project.status === 'Active');
-  return <Page title={en.home} intro={info.subject?.name} actions={<Link className="button primary" to="/me/tasks">Open My tasks</Link>}>
+  return <Page title={en.home} intro={info.subject?.name} actions={<ButtonLink variant="primary" to="/me/tasks">Open My tasks</ButtonLink>}>
     <section className="stats" aria-label="Work summary">
-      <div className="stat"><span className="figure">{info.cards.length}</span><p>Open assignments</p></div>
-      <div className="stat"><span className={'figure ' + (groups[0].entries.length ? 'urgent' : '')}>{groups[0].entries.length}</span><p>Overdue</p></div>
-      <div className="stat"><span className="figure">{active.length}</span><p>Active projects</p></div>
-      <div className="stat"><span className="figure">{info.unread}</span><p>Unread notifications</p></div>
+      <Card styleType="metric" className="stat"><span className="figure">{info.cards.length}</span><p>Open assignments</p></Card>
+      <Card styleType="metric" className="stat"><span className={'figure ' + (groups[0].entries.length ? 'urgent' : '')}>{groups[0].entries.length}</span><p>Overdue</p></Card>
+      <Card styleType="metric" className="stat"><span className="figure">{active.length}</span><p>Active projects</p></Card>
+      <Card styleType="metric" className="stat"><span className="figure">{info.unread}</span><p>Unread notifications</p></Card>
     </section>
     <div className="split">
-      <section className="panel">
+      <Card as="section">
         <h2>Due this week</h2>
         {next.length ? <ul className="unstyled">{next.map(entry => <TaskRow entry={entry} key={entry.id} />)}</ul>
           : <Empty title="Nothing due this week." />}
-      </section>
-      <section className="panel surface">
+      </Card>
+      <Card as="section" className="surface">
         <h2>Active projects</h2>
         {active.length ? <ul className="unstyled">{active.map(project => <li key={project.id} className="row">
           <Link to={'/projects/' + project.id} className="row-title" dir="auto">{project.name}</Link>
         </li>)}</ul> : <Empty title="No active projects." />}
         <p><Link to="/projects">Browse projects</Link></p>
-      </section>
+      </Card>
     </div>
     {result.error && <Status error={result.error} retry={result.retry} />}
   </Page>;
@@ -82,11 +83,11 @@ export function MyTasks() {
   const entries = result.value?.filter(item => !priority || item.priority === priority);
   return <Page title={en.taskTitle}>
     <div className="filters">
-      <label>Priority<select value={priority} onChange={event => setQuery(event.target.value ? { priority: event.target.value } : {})}>
+      <FormField label="Priority"><Select value={priority} onChange={event => setQuery(event.target.value ? { priority: event.target.value } : {})}>
         <option value="">All priorities</option>
         {priorities.map(value => <option key={value}>{value}</option>)}
-      </select></label>
-      <button onClick={() => setQuery({})}>Clear filters</button>
+      </Select></FormField>
+      <Button onClick={() => setQuery({})}>Clear filters</Button>
     </div>
     {!entries ? <Status error={result.error} retry={result.retry} />
       : !entries.length ? <Empty title={priority ? 'No assignments match these filters.' : en.noAssignment}>
@@ -108,8 +109,8 @@ export function Inbox() {
   const notices = result.value?.filter(entry => all || !entry.read_at);
   return <Page title={en.inboxTitle}>
     <div className="actions">
-      <button aria-pressed={!all} onClick={() => setAll(false)}>Unread</button>
-      <button aria-pressed={all} onClick={() => setAll(true)}>All</button>
+      <Button aria-pressed={!all} onClick={() => setAll(false)}>Unread</Button>
+      <Button aria-pressed={all} onClick={() => setAll(true)}>All</Button>
     </div>
     <InlineError>{change.error}</InlineError>
     {!notices ? <Status error={result.error} retry={result.retry} /> : notices.length ? <ul className="unstyled">
@@ -123,12 +124,12 @@ export function Inbox() {
           : entry.target_type === 'item' ? <Link to={'/inventory/' + entry.target_id}>Low stock</Link>
           : <span>Axis update</span>}
         <div className="actions">
-          <button disabled={change.busy} onClick={() => void change.run(() => rpc('edit_inbox', {
+          <Button disabled={change.busy} onClick={() => void change.run(() => rpc('edit_inbox', {
             entry_id: entry.id, change: entry.read_at ? 'unread' : 'read',
-          }))}>{entry.read_at ? 'Mark unread' : 'Mark read'}</button>
-          <button disabled={change.busy} onClick={() => void change.run(() => rpc('edit_inbox', {
+          }))}>{entry.read_at ? 'Mark unread' : 'Mark read'}</Button>
+          <Button disabled={change.busy} onClick={() => void change.run(() => rpc('edit_inbox', {
             entry_id: entry.id, change: 'dismiss',
-          }))}>Dismiss</button>
+          }))}>Dismiss</Button>
         </div>
       </li>)}
     </ul> : <Empty title="Caught up." />}
@@ -183,18 +184,18 @@ export function Directory() {
     && (!filterProject || memberships.some(row => row.person === entry.id && row.project === filterProject)));
   return <Page title={en.members}>
     <div className="filters">
-      <label>Name<input type="search" value={filterName} onChange={event =>
-        setQuery({ name: event.target.value, team: filterTeam, project: filterProject })} /></label>
-      <label>Team<select value={filterTeam} onChange={event =>
+      <FormField label="Name"><Input type="search" value={filterName} onChange={event =>
+        setQuery({ name: event.target.value, team: filterTeam, project: filterProject })} /></FormField>
+      <FormField label="Team"><Select value={filterTeam} onChange={event =>
         setQuery({ name: filterName, team: event.target.value, project: filterProject })}>
         <option value="">All teams</option>{teams.map(team => <option key={team}>{team}</option>)}
-      </select></label>
-      <label>Project<select value={filterProject} onChange={event =>
+      </Select></FormField>
+      <FormField label="Project"><Select value={filterProject} onChange={event =>
         setQuery({ name: filterName, team: filterTeam, project: event.target.value })}>
         <option value="">All projects</option>
         {projects.map(project => <option key={project.id} value={project.id}>{project.name}</option>)}
-      </select></label>
-      <button onClick={() => setQuery({})}>Clear filters</button>
+      </Select></FormField>
+      <Button onClick={() => setQuery({})}>Clear filters</Button>
     </div>
     {matching.length ? <ul className="unstyled">
       {matching.map(entry => <li className="row" key={entry.id}>
@@ -263,23 +264,22 @@ export function Settings() {
   return <Page title={en.settings}>
     <InlineError>{change.error}</InlineError>
     <div className="split">
-      <section className="panel">
+      <Card as="section">
         <h2>Profile</h2><p>{info.identity.email}</p>
         <form className="form" onSubmit={save}>
-          <label>Name<input name="name" defaultValue={info.person.name} maxLength={120} required /></label>
+          <FormField label="Name"><Input name="name" defaultValue={info.person.name} maxLength={120} required /></FormField>
           <div className="form-grid">
-            <label>Major<input name="major" maxLength={100} defaultValue={info.profile.major || ''} /></label>
-            <label>Graduation year<input type="number" name="grad_year" min={1980} max={2200} defaultValue={info.profile.grad_year ?? ''} /></label>
+            <FormField label="Major"><Input name="major" maxLength={100} defaultValue={info.profile.major || ''} /></FormField>
+            <FormField label="Graduation year"><Input type="number" name="grad_year" min={1980} max={2200} defaultValue={info.profile.grad_year ?? ''} /></FormField>
           </div>
-          <label>Skills, separated by commas<input name="skills" defaultValue={info.profile.skills.join(', ')} maxLength={1200} /></label>
-          <label><input name="consent" type="checkbox" defaultChecked={info.profile.sponsor_consent} />
-            Allow the Board to share my name and contribution on approved sponsor pages</label>
-          <button className="primary" disabled={change.busy}>Save profile</button>
+          <FormField label="Skills, separated by commas"><Input name="skills" defaultValue={info.profile.skills.join(', ')} maxLength={1200} /></FormField>
+          <FormField checkbox label="Allow the Board to share my name and contribution on approved sponsor pages"><Checkbox name="consent" defaultChecked={info.profile.sponsor_consent} /></FormField>
+          <Button variant="primary" loading={change.busy}>Save profile</Button>
           <p role="status">{confirmation}</p>
         </form>
-      </section>
+      </Card>
       <div>
-        <section className="panel">
+        <Card as="section">
           <h2>Preferences</h2>
           <form className="form" onSubmit={event => {
             event.preventDefault();
@@ -288,41 +288,41 @@ export function Settings() {
               theme: String(form.get('theme')), digest: form.has('digest'),
             }).eq('person', actor.person)), () => setConfirmation('Preferences saved.'));
           }}>
-            <label>Theme<select name="theme" defaultValue={info.preference.theme}>
+            <FormField label="Theme"><Select name="theme" defaultValue={info.preference.theme}>
               <option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option>
-            </select></label>
-            <label><input type="checkbox" name="digest" defaultChecked={info.preference.digest} /> Daily email digest</label>
-            <button disabled={change.busy}>Save preferences</button>
+            </Select></FormField>
+            <FormField checkbox label="Daily email digest"><Checkbox name="digest" defaultChecked={info.preference.digest} /></FormField>
+            <Button disabled={change.busy}>Save preferences</Button>
           </form>
-        </section>
-        <section className="panel">
+        </Card>
+        <Card as="section">
           <h2>My data</h2>
           {actor.fresh ? <div className="actions">
-            <button disabled={change.busy} onClick={() => exportData('json')}>Export JSON</button>
-            <button disabled={change.busy} onClick={() => exportData('csv')}>Export CSV</button>
-          </div> : <button disabled={change.busy} onClick={() => void change.run(async () => {
+            <Button disabled={change.busy} onClick={() => exportData('json')}>Export JSON</Button>
+            <Button disabled={change.busy} onClick={() => exportData('csv')}>Export CSV</Button>
+          </div> : <Button disabled={change.busy} onClick={() => void change.run(async () => {
             const result = await api.functions.invoke('identity', { body: { action: 'login', email: info.identity.email } });
             if (result.error) throw new Error(en.failed);
-          }, () => setExportNote('Open the link we send to confirm a new sign-in.'))}>Confirm a new sign-in</button>}
+          }, () => setExportNote('Open the link we send to confirm a new sign-in.'))}>Confirm a new sign-in</Button>}
           <p aria-live="polite">{exportNote}</p>
-          <button disabled={change.busy} onClick={() => void change.run(() => rpc('request_privacy_review',{
+          <Button disabled={change.busy} onClick={() => void change.run(() => rpc('request_privacy_review',{
             requested_kind: 'erase',
-          }),() => setExportNote('Erasure request recorded for verified Board review.'))}>Request erasure review</button>
+          }),() => setExportNote('Erasure request recorded for verified Board review.'))}>Request erasure review</Button>
           <ul className="unstyled">{info.privacy.map(entry => <li className="row" key={entry.requested + entry.kind}>
             <span>{entry.kind === 'erase' ? 'Erasure request' : 'Export request'}</span>
             <span>{entry.completed ? 'Complete' : entry.verified ? 'Identity verified' : 'Awaiting verification'}</span>
           </li>)}</ul>
-        </section>
+        </Card>
       </div>
     </div>
-    <section className="panel">
+    <Card as="section">
       <h2>Devices</h2>
       <ul className="unstyled">{info.devices.map(device => <li className="row" key={device.id}>
         <span>Signed in {new Date(device.issued).toLocaleString('en-GB', { timeZone: clubTimeZone(new Date(device.issued)) })}</span>
-        {device.revoked ? <span>Revoked</span> : <button disabled={change.busy}
-          onClick={() => void change.run(() => rpc('revoke_device', { device_id: device.id }))}>Revoke device</button>}
+        {device.revoked ? <span>Revoked</span> : <Button disabled={change.busy}
+          onClick={() => void change.run(() => rpc('revoke_device', { device_id: device.id }))}>Revoke device</Button>}
       </li>)}</ul>
-    </section>
+    </Card>
   </Page>;
 }
 
@@ -338,14 +338,14 @@ export function Admin() {
   const title = labels[section];
   if (!title) return <Unavailable />;
   return <Page title={title}>
-    <nav className="tabs" aria-label="Administration">{Object.entries(labels).map(([key, label]) =>
-      <NavLink key={key} to={'/club/admin/' + key}>{label}</NavLink>)}</nav>
+    <Subnav aria-label="Administration">{Object.entries(labels).map(([key, label]) =>
+      <NavigationLink key={key} to={'/club/admin/' + key}>{label}</NavigationLink>)}</Subnav>
     {section === 'people' && <PeopleAdmin />}
     {section === 'privacy' && <PrivacyAdmin />}
     {section === 'audit' && <Audit />}
     {section === 'trash' && <Trash />}
     {section === 'health' && <Health />}
-    {section === 'handover' && <section className="panel">
+    {section === 'handover' && <Card as="section">
       <h2>New Board handover</h2>
       <ol>
         <li>Confirm club custodians, recovery accounts and MFA.</li>
@@ -353,7 +353,7 @@ export function Admin() {
         <li>Restore an encrypted snapshot in an isolated project and reconcile permissions.</li>
         <li>Record the drill, revoke outgoing access and rotate credentials.</li>
       </ol>
-    </section>}
+    </Card>}
   </Page>;
 }
 
@@ -382,16 +382,16 @@ function PeopleAdmin() {
     }, delivery => setStatus(delivery.sent ? 'Invitation sent.' : 'Invitation saved. Check delivery before retrying.'));
   }
   return <div className="split">
-    <section className="panel"><h2>Invite a member</h2>
+    <Card as="section"><h2>Invite a member</h2>
       {!actor.fresh && <p>Confirm a fresh sign-in in Settings before changing access.</p>}
       <form className="form" onSubmit={invite}>
-        <label>Name<input name="name" required maxLength={120} /></label>
-        <label>Email<input name="email" type="email" required maxLength={254} /></label>
-        <label>Role<select name="role"><option>Member</option><option>Advisor</option><option>Board</option></select></label>
-        <label>Office for Board members<select name="office">
+        <FormField label="Name"><Input name="name" required maxLength={120} /></FormField>
+        <FormField label="Email"><Input name="email" type="email" required maxLength={254} /></FormField>
+        <FormField label="Role"><Select name="role"><option>Member</option><option>Advisor</option><option>Board</option></Select></FormField>
+        <FormField label="Office for Board members"><Select name="office">
           {officeNames.map(office => <option key={office}>{office}</option>)}
-        </select></label>
-        <button className="primary" disabled={!actor.fresh || change.busy}>Send invitation</button>
+        </Select></FormField>
+        <Button variant="primary" disabled={!actor.fresh || change.busy}>Send invitation</Button>
       </form>
       <p role="status">{status}</p><InlineError>{change.error}</InlineError>
       {result.value && <form className="form" onSubmit={event => {
@@ -404,26 +404,26 @@ function PeopleAdmin() {
           () => setStatus('Access updated.'));
       }}>
         <h2>Change access</h2>
-        <label>Person<select name="member" required><option value="">Select a person</option>
+        <FormField label="Person"><Select name="member" required><option value="">Select a person</option>
           {result.value.people.filter(person => person.status === 'Active').map(person => <option key={person.id} value={person.id}>{person.name}</option>)}
-        </select></label>
-        <label>Action<select name="operation"><option value="grant">Grant role</option>
-          <option value="remove">Remove role</option><option value="retire">Mark as Alumni</option></select></label>
-        <label>Role<select name="role"><option>Member</option><option>Advisor</option><option>Board</option></select></label>
-        <label>Board office<select name="office">{officeNames.map(office => <option key={office}>{office}</option>)}</select></label>
-        <label>Replacement project lead, if leaving<select name="caretaker"><option value="">No replacement needed</option>
+        </Select></FormField>
+        <FormField label="Action"><Select name="operation"><option value="grant">Grant role</option>
+          <option value="remove">Remove role</option><option value="retire">Mark as Alumni</option></Select></FormField>
+        <FormField label="Role"><Select name="role"><option>Member</option><option>Advisor</option><option>Board</option></Select></FormField>
+        <FormField label="Board office"><Select name="office">{officeNames.map(office => <option key={office}>{office}</option>)}</Select></FormField>
+        <FormField label="Replacement project lead, if leaving"><Select name="caretaker"><option value="">No replacement needed</option>
           {result.value.people.filter(person => person.status === 'Active').map(person => <option key={person.id} value={person.id}>{person.name}</option>)}
-        </select></label>
-        <button disabled={!actor.fresh || change.busy}>Update access</button>
+        </Select></FormField>
+        <Button disabled={!actor.fresh || change.busy}>Update access</Button>
       </form>}
-    </section>
-    <section className="panel"><h2>Invitations</h2>
+    </Card>
+    <Card as="section"><h2>Invitations</h2>
       {!result.value ? <Status error={result.error} retry={result.retry} /> : result.value.invites.length ?
         <ul className="unstyled">{result.value.invites.map(entry => <li className="row" key={entry.id}>
           <span>{result.value!.identities.find(item => item.id === entry.identity)?.email || 'Unavailable'}</span>
           <span>{entry.accepted ? 'Accepted' : entry.delivery}</span>
         </li>)}</ul> : <Empty title="No pending invitations." />}
-    </section>
+    </Card>
   </div>;
 }
 
@@ -446,9 +446,9 @@ function Trash() {
     <InlineError>{change.error}</InlineError>
     {result.value.length ? <ul className="unstyled">{result.value.map(entry => <li key={entry.object_id} className="row">
       <span>{entry.kind.replaceAll('_', ' ')} · Removed {dayLabel(entry.removed.slice(0, 10))}</span>
-      <button disabled={change.busy} onClick={() => void change.run(() => rpc('restore_work', {
+      <Button disabled={change.busy} onClick={() => void change.run(() => rpc('restore_work', {
         object_type: entry.kind, object_id: entry.object_id, expected: entry.version,
-      }))}>Restore</button>
+      }))}>Restore</Button>
     </li>)}</ul> : <Empty title="Nothing in trash." />}
   </>;
 }
@@ -462,12 +462,12 @@ function Health() {
     if (!value) return 'Unknown';
     return Date.now() - Date.parse(value) > 93_600_000 ? 'Stale · ' + value.slice(0, 10) : value.slice(0, 10);
   }
-  return <section className="panel"><dl>
+  return <Card as="section"><dl>
     <dt>Club board</dt><dd>{result.value.board_ready ? 'Available' : 'Unavailable'}</dd>
     <dt>Failed deliveries</dt><dd>{result.value.failed_deliveries}</dd>
     <dt>Last digest</dt><dd>{freshness(result.value.last_digest)}</dd>
     <dt>Last verified backup</dt><dd>{freshness(result.value.last_backup)}</dd>
-  </dl></section>;
+  </dl></Card>;
 }
 
 function PrivacyAdmin() {
@@ -483,9 +483,9 @@ function PrivacyAdmin() {
     return { cases,people };
   });
   if (!review.value) return <Status error={review.error} retry={review.retry} />;
-  return <section className="panel">
+  return <Card as="section">
     <h2>Open privacy requests</h2><InlineError>{change.error}</InlineError>
-    {review.value.cases.length ? review.value.cases.map(entry => <article className="panel" key={entry.id}>
+    {review.value.cases.length ? review.value.cases.map(entry => <Card as="article" key={entry.id}>
       <h3>{review.value!.people.find(person => person.id === entry.person)?.name || 'Member'} · {entry.kind}</h3>
       {entry.verified ? <p>Identity verified. Follow the club privacy process for completion.</p>
         : <form className="form" onSubmit={event => {
@@ -493,9 +493,9 @@ function PrivacyAdmin() {
           const form = new FormData(event.currentTarget);
           void change.run(() => rpc('verify_privacy_review',{ case_id: entry.id,verification_ref: form.get('evidence') }));
         }}>
-          <label>Verification reference<input name="evidence" required maxLength={150} /></label>
-          <button disabled={!actor.fresh || change.busy}>Record verification</button>
+          <FormField label="Verification reference"><Input name="evidence" required maxLength={150} /></FormField>
+          <Button disabled={!actor.fresh || change.busy}>Record verification</Button>
         </form>}
-    </article>) : <Empty title="No open privacy requests." />}
-  </section>;
+    </Card>) : <Empty title="No open privacy requests." />}
+  </Card>;
 }

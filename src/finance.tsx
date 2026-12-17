@@ -5,6 +5,7 @@ import { api, data, rpc, useMutation, useResource, useWorkspace } from './data.t
 import { dayLabel, localDay } from './domain.ts';
 import { cents, mad } from './operations.tsx';
 import { PrivateImage, uploadImage } from './media.tsx';
+import { Button, ButtonLink, Card, Checkbox, FileInput, FormField, Input, Select, Table, Textarea } from './components/ui/index.tsx';
 
 type InventoryItem = { id: string; name: string; category: string; location: string; photo: string | null;
   borrowable: boolean; available: number; version: number; threshold: number | null };
@@ -46,12 +47,12 @@ export function Inventory({ club }: { club?: boolean }) {
   if (itemId && !entry && !creating) return <Unavailable />;
   const title = entry?.name || (creating ? 'New inventory item' : club ? 'Inventory' : 'My loans');
   const loans = info.loans.filter(item => !item.returned && (!entry || item.item === entry.id));
-  return <Page title={title} actions={entry ? <CopyLink /> : club && <Link to="/club/inventory/new" className="button primary">New item</Link>}>
+  return <Page title={title} actions={entry ? <CopyLink /> : club && <ButtonLink to="/club/inventory/new" variant="primary">New item</ButtonLink>}>
     <InlineError>{change.error}</InlineError>
     {entry && <>
-      {entry.photo && <div className="panel media-preview"><PrivateImage id={entry.photo} alt={entry.name} /></div>}
+      {entry.photo && <Card className="media-preview"><PrivateImage id={entry.photo} alt={entry.name} /></Card>}
       <p>{entry.category} · {entry.location} · {entry.available} available</p>
-      {entry.borrowable && entry.available > 0 && <form className="form panel" onSubmit={event => {
+      {entry.borrowable && entry.available > 0 && <Card as="form" className="form" onSubmit={event => {
         const input = fields(event);
         void change.run(() => rpc('borrow_item', {
           item_id: entry.id, units_count: Number(input.get('units')), due_back: new Date(String(input.get('due'))).toISOString(),
@@ -59,13 +60,13 @@ export function Inventory({ club }: { club?: boolean }) {
         }), () => { loanKey.current = crypto.randomUUID(); navigate('/me/loans'); });
       }}>
         <h2>Borrow equipment</h2>
-        <label>Units<input name="units" type="number" min={1} max={entry.available} defaultValue={1} required /></label>
-        <label>Return by, device time<input name="due" type="datetime-local" required /></label>
-        <button className="primary" disabled={change.busy}>Borrow</button>
-      </form>}
+        <FormField label="Units"><Input name="units" type="number" min={1} max={entry.available} defaultValue={1} required /></FormField>
+        <FormField label="Return by, device time"><Input name="due" type="datetime-local" required /></FormField>
+        <Button variant="primary" loading={change.busy}>Borrow</Button>
+      </Card>}
     </>}
     {actor.board && (entry || creating) && <div className="split">
-      <form className="panel form" onSubmit={event => {
+      <Card as="form" className="form" onSubmit={event => {
         const input = fields(event);
         void change.run(() => rpc<string>('save_inventory_item', {
           item_id: entry?.id || itemKey.current, expected: entry?.version || null, details: {
@@ -75,16 +76,16 @@ export function Inventory({ club }: { club?: boolean }) {
         }), id => navigate('/inventory/' + id));
       }}>
         <h2>{entry ? 'Catalogue details' : 'Add to catalogue'}</h2>
-        <label>Name<input name="name" maxLength={180} defaultValue={entry?.name} required /></label>
-        <label>Category<input name="category" maxLength={90} defaultValue={entry?.category} required /></label>
-        <label>Location<input name="location" maxLength={160} defaultValue={entry?.location} required /></label>
-        {!entry && <label>Starting quantity<input name="opening" type="number" min={0} defaultValue={0} required /></label>}
-        <label>Low-stock threshold<input name="threshold" type="number" min={0} defaultValue={entry?.threshold ?? 0} required /></label>
-        <label><input type="checkbox" name="borrowable" defaultChecked={entry?.borrowable ?? true} /> Borrowable</label>
-        <button disabled={change.busy}>Save item</button>
-      </form>
+        <FormField label="Name"><Input name="name" maxLength={180} defaultValue={entry?.name} required /></FormField>
+        <FormField label="Category"><Input name="category" maxLength={90} defaultValue={entry?.category} required /></FormField>
+        <FormField label="Location"><Input name="location" maxLength={160} defaultValue={entry?.location} required /></FormField>
+        {!entry && <FormField label="Starting quantity"><Input name="opening" type="number" min={0} defaultValue={0} required /></FormField>}
+        <FormField label="Low-stock threshold"><Input name="threshold" type="number" min={0} defaultValue={entry?.threshold ?? 0} required /></FormField>
+        <FormField checkbox label="Borrowable"><Checkbox name="borrowable" defaultChecked={entry?.borrowable ?? true} /></FormField>
+        <Button disabled={change.busy}>Save item</Button>
+      </Card>
       {entry && <div>
-        <form className="form panel" onSubmit={event => {
+        <Card as="form" className="form" onSubmit={event => {
           const form = event.currentTarget;
           const input = fields(event);
           void change.run(() => rpc('adjust_stock', {
@@ -92,35 +93,35 @@ export function Inventory({ club }: { club?: boolean }) {
           }), () => { operation.current = crypto.randomUUID(); form.reset(); });
         }}>
           <h2>Adjust stock</h2>
-          <label>Unit change<input name="quantity" type="number" required /></label>
-          <label>Reason<input name="reason" maxLength={1000} required /></label>
-          <button disabled={change.busy}>Post adjustment</button>
-          <button type="button" disabled={change.busy} onClick={() => void change.run(() => rpc('trash_inventory_item', {
+          <FormField label="Unit change"><Input name="quantity" type="number" required /></FormField>
+          <FormField label="Reason"><Input name="reason" maxLength={1000} required /></FormField>
+          <Button disabled={change.busy}>Post adjustment</Button>
+          <Button type="button" disabled={change.busy} onClick={() => void change.run(() => rpc('trash_inventory_item', {
             item_id: entry.id, expected: entry.version,
-          }), () => navigate('/club/inventory'))}>Move item to trash</button>
-        </form>
-        <form className="form panel" onSubmit={event => {
+          }), () => navigate('/club/inventory'))}>Move item to trash</Button>
+        </Card>
+        <Card as="form" className="form" onSubmit={event => {
           const input = fields(event);
           const file = input.get('photo');
           if (file instanceof File) void change.run(() => uploadImage(file,'inventory',entry.id,String(input.get('alt'))));
         }}>
-          <h2>Item photo</h2><label>Photo<input type="file" name="photo" accept="image/png,image/jpeg,image/webp" required /></label>
-          <label>Image description<input name="alt" required maxLength={500} /></label><button disabled={change.busy}>Upload photo</button>
-        </form>
+          <h2>Item photo</h2><FormField label="Photo"><FileInput name="photo" accept="image/png,image/jpeg,image/webp" required /></FormField>
+          <FormField label="Image description"><Input name="alt" required maxLength={500} /></FormField><Button disabled={change.busy}>Upload photo</Button>
+        </Card>
       </div>}
     </div>}
-    {!entry && !creating && <section className="panel"><h2>Catalogue</h2>
+    {!entry && !creating && <Card as="section"><h2>Catalogue</h2>
       {info.catalogue.length ? <ul className="unstyled">{info.catalogue.map(item => <li key={item.id} className="row">
         <Link to={'/inventory/' + item.id}>{item.name}</Link><span>{item.category} · {item.available} available</span>
       </li>)}</ul> : <Empty title="No equipment recorded." />}
-    </section>}
-    {!creating && <section className="panel"><h2>Open loans</h2>
+    </Card>}
+    {!creating && <Card as="section"><h2>Open loans</h2>
       {loans.length ? <ul className="unstyled">{loans.map(loan => <li key={loan.id} className="row">
         <div><Link to={'/inventory/' + loan.item}>{info.catalogue.find(item => item.id === loan.item)?.name || 'Item'}</Link>
           <p>{loan.units} units · Due {dayLabel(loan.due.slice(0,10))}{actor.board ? ' · ' + (info.people.find(person => person.id === loan.borrower)?.name || 'Member') : ''}</p></div>
-        <button disabled={change.busy} onClick={() => void change.run(() => rpc('return_item',{ loan_id: loan.id }))}>Return</button>
+        <Button disabled={change.busy} onClick={() => void change.run(() => rpc('return_item',{ loan_id: loan.id }))}>Return</Button>
       </li>)}</ul> : <Empty title="Nothing borrowed." />}
-    </section>}
+    </Card>}
   </Page>;
 }
 
@@ -150,7 +151,7 @@ export function Requests({ club }: { club?: boolean }) {
   const creating = requestId === 'new';
   if (requestId && !entry && !creating) return <Unavailable />;
   if (!entry && !creating) return <Page title={club ? 'Purchase queue' : 'My requests'}
-    actions={<Link className="button primary" to="/requests/new">New purchase request</Link>}>
+    actions={<ButtonLink variant="primary" to="/requests/new">New purchase request</ButtonLink>}>
     {info.requests.length ? <ul className="unstyled">{info.requests.map(row => <li key={row.id} className="row">
       <Link to={'/requests/' + row.id}>{row.item}</Link><span>{mad(row.cost)} · {row.state}</span>
     </li>)}</ul> : <Empty title="No purchase requests." />}
@@ -160,11 +161,11 @@ export function Requests({ club }: { club?: boolean }) {
     intro={entry ? mad(entry.cost) + ' · ' + entry.state : undefined}
     actions={entry && <CopyLink />}>
     <InlineError>{change.error}</InlineError>
-    {entry && <section className="panel"><h2>Request details</h2>
+    {entry && <Card as="section"><h2>Request details</h2>
       <p>{entry.reason}</p><p><a href={entry.link} rel="noreferrer">Product link</a></p>
       {entry.response && <p>Decision comment · {entry.response}</p>}
-    </section>}
-    {canEdit && <form className="panel form" onSubmit={event => {
+    </Card>}
+    {canEdit && <Card as="form" className="form" onSubmit={event => {
       const input = fields(event);
       void change.run(async () => rpc<string>('save_purchase_request', {
         request_id: entry?.id || operation.current, expected: entry?.version || null, details: {
@@ -173,21 +174,21 @@ export function Requests({ club }: { club?: boolean }) {
         },
       }), id => navigate('/requests/' + id));
     }}>
-      <label>Item<input name="item" required maxLength={180} defaultValue={entry?.item} /></label>
-      <label>HTTPS product link<input name="link" type="url" required maxLength={2048} defaultValue={entry?.link} /></label>
-      <label>Estimated cost, MAD<input name="cost" type="number" min=".01" step=".01" required defaultValue={entry && entry.cost / 100} /></label>
-      <label>Project<select name="project" defaultValue={entry?.project || ''} required><option value="">Select joined project</option>
+      <FormField label="Item"><Input name="item" required maxLength={180} defaultValue={entry?.item} /></FormField>
+      <FormField label="HTTPS product link"><Input name="link" type="url" required maxLength={2048} defaultValue={entry?.link} /></FormField>
+      <FormField label="Estimated cost, MAD"><Input name="cost" type="number" min=".01" step=".01" required defaultValue={entry && entry.cost / 100} /></FormField>
+      <FormField label="Project"><Select name="project" defaultValue={entry?.project || ''} required><option value="">Select joined project</option>
         {info.projects.filter(project => info.memberships.some(item => item.project === project.id)).map(project =>
           <option key={project.id} value={project.id}>{project.name}</option>)}
-      </select></label>
-      <label>Reason<textarea name="reason" required maxLength={5000} defaultValue={entry?.reason} /></label>
-      <button className="primary" disabled={change.busy}>{entry ? 'Save request' : 'Submit request'}</button>
-    </form>}
+      </Select></FormField>
+      <FormField label="Reason"><Textarea name="reason" required maxLength={5000} defaultValue={entry?.reason} /></FormField>
+      <Button variant="primary" loading={change.busy}>{entry ? 'Save request' : 'Submit request'}</Button>
+    </Card>}
     {entry && ((canEdit && entry.state === 'pending') || (actor.board && ['pending','approved'].includes(entry.state))) &&
-      <button disabled={change.busy} onClick={() => void change.run(() => rpc('withdraw_purchase_request', {
+      <Button disabled={change.busy} onClick={() => void change.run(() => rpc('withdraw_purchase_request', {
         request_id: entry.id, expected: entry.version,
-      }))}>Withdraw request</button>}
-    {entry && actor.board && entry.state === 'pending' && <form className="panel form" onSubmit={event => {
+      }))}>Withdraw request</Button>}
+    {entry && actor.board && entry.state === 'pending' && <Card as="form" className="form" onSubmit={event => {
       const input = fields(event);
       void change.run(() => rpc('decide_purchase_request', {
         request_id: entry.id, approve: input.get('decision') === 'approve',
@@ -196,28 +197,28 @@ export function Requests({ club }: { club?: boolean }) {
       }));
     }}>
       <h2>Board decision</h2>
-      <label>Decision<select name="decision"><option value="approve">Approve</option><option value="reject">Reject</option></select></label>
-      <label>Allocation for approval<select name="allocation"><option value="">Select an allocation</option>
+      <FormField label="Decision"><Select name="decision"><option value="approve">Approve</option><option value="reject">Reject</option></Select></FormField>
+      <FormField label="Allocation for approval"><Select name="allocation"><option value="">Select an allocation</option>
         {info.budget.filter(item => item.project === entry.project).map(item => <option key={item.id} value={item.id}>
           {item.starts} to {item.ends} · {mad(item.available)} available</option>)}
-      </select></label>
-      <label>Decision comment<textarea name="comment" required maxLength={5000} /></label>
-      <label>Override reason if allocation is short<input name="override" maxLength={1000} /></label>
-      <button disabled={change.busy}>Save decision</button>
-    </form>}
+      </Select></FormField>
+      <FormField label="Decision comment"><Textarea name="comment" required maxLength={5000} /></FormField>
+      <FormField label="Override reason if allocation is short"><Input name="override" maxLength={1000} /></FormField>
+      <Button disabled={change.busy}>Save decision</Button>
+    </Card>}
     {entry && actor.board && entry.state === 'approved' && <div className="split">
-      <form className="panel form" onSubmit={event => {
+      <Card as="form" className="form" onSubmit={event => {
         const input = fields(event);
         const file = input.get('image');
         if (file instanceof File) void change.run(() => uploadImage(file,'receipt',entry.id,String(input.get('alt'))),setReceipt);
       }}>
         <h2>Verify receipt</h2>
-        <label>Receipt image<input name="image" type="file" accept="image/jpeg,image/png,image/webp" required /></label>
-        <label>Description<input name="alt" required maxLength={500} /></label>
-        <button disabled={change.busy}>Verify image</button>
+        <FormField label="Receipt image"><FileInput name="image" accept="image/jpeg,image/png,image/webp" required /></FormField>
+        <FormField label="Description"><Input name="alt" required maxLength={500} /></FormField>
+        <Button disabled={change.busy}>Verify image</Button>
         {receipt && <div className="media-preview"><PrivateImage id={receipt} alt="Purchase receipt" /></div>}
-      </form>
-      <form className="panel form" onSubmit={event => {
+      </Card>
+      <Card as="form" className="form" onSubmit={event => {
         const input = fields(event);
         void change.run(async () => rpc('post_purchase', {
           request_id: entry.id, receipt_id: receipt, actual: cents(input.get('amount')), spent_on: input.get('date'),
@@ -226,15 +227,15 @@ export function Requests({ club }: { club?: boolean }) {
         }));
       }}>
         <h2>Post purchase</h2>
-        <label>Actual cost, MAD<input name="amount" type="number" min=".01" step=".01" required /></label>
-        <label>Purchase date<input name="date" type="date" defaultValue={localDay()} required /></label>
-        <label>Inventory item, optional<select name="inventory"><option value="">No stock movement</option>
+        <FormField label="Actual cost, MAD"><Input name="amount" type="number" min=".01" step=".01" required /></FormField>
+        <FormField label="Purchase date"><Input name="date" type="date" defaultValue={localDay()} required /></FormField>
+        <FormField label="Inventory item, optional"><Select name="inventory"><option value="">No stock movement</option>
           {info.inventory.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-        </select></label>
-        <label>Units purchased<input name="units" type="number" min={1} /></label>
-        <label>Override reason if allocation is short<input name="override" maxLength={1000} /></label>
-        <button className="primary" disabled={change.busy || !receipt}>Post verified purchase</button>
-      </form>
+        </Select></FormField>
+        <FormField label="Units purchased"><Input name="units" type="number" min={1} /></FormField>
+        <FormField label="Override reason if allocation is short"><Input name="override" maxLength={1000} /></FormField>
+        <Button variant="primary" loading={change.busy} disabled={change.busy || !receipt}>Post verified purchase</Button>
+      </Card>
     </div>}
   </Page>;
 }
@@ -262,61 +263,77 @@ export function Finance() {
   if (financeId && !record) return <Unavailable />;
   if (record) return <Page title={record.description} intro={mad(record.amount)} actions={<Link to="/club/finance">Finance</Link>}>
     <InlineError>{change.error}</InlineError>
-    <section className="panel media-preview"><PrivateImage id={record.receipt} alt="Purchase receipt" /></section>
-    {!record.reverses && !expenses.some(item => item.reverses === record.id) && <form className="panel form" onSubmit={event => {
+    <Card as="section" className="media-preview"><PrivateImage id={record.receipt} alt="Purchase receipt" /></Card>
+    {!record.reverses && !expenses.some(item => item.reverses === record.id) && <Card as="form" className="form" onSubmit={event => {
       const input = fields(event);
       void change.run(() => rpc('reverse_expense', { expense_id: record.id, explanation: input.get('reason'), operation_id: crypto.randomUUID() }));
-    }}><label>Reason for reversal<textarea name="reason" maxLength={5000} required /></label>
-      <button disabled={change.busy}>Post reversal</button></form>}
+    }}><FormField label="Reason for reversal"><Textarea name="reason" maxLength={5000} required /></FormField>
+      <Button disabled={change.busy}>Post reversal</Button></Card>}
   </Page>;
   const filtered = expenses.filter(item => (!project || item.project === project) && (!source || item.source === source)
     && (!from || item.spent >= from) && (!through || item.spent <= through));
   const budgets = totals.filter(item => (!project || item.project === project) && (!source || item.source === source)
     && (!from || item.ends >= from) && (!through || item.starts <= through));
-  return <Page title="Finance" actions={<Link className="button primary" to="/club/requests">Purchase queue</Link>}>
+  return <Page title="Finance" actions={<ButtonLink variant="primary" to="/club/requests">Purchase queue</ButtonLink>}>
     <InlineError>{change.error}</InlineError>
     <div className="filters">
-      <label>Project<select value={project} onChange={event => setProject(event.target.value)}><option value="">All projects</option>
-        {projects.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-      <label>Source<select value={source} onChange={event => setSource(event.target.value)}><option value="">All sources</option>
-        {sources.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
-      <label>From<input type="date" value={from} onChange={event => setFrom(event.target.value)} /></label>
-      <label>Through<input type="date" value={through} onChange={event => setThrough(event.target.value)} /></label>
+      <FormField label="Project"><Select value={project} onChange={event => setProject(event.target.value)}><option value="">All projects</option>
+        {projects.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</Select></FormField>
+      <FormField label="Source"><Select value={source} onChange={event => setSource(event.target.value)}><option value="">All sources</option>
+        {sources.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</Select></FormField>
+      <FormField label="From"><Input type="date" value={from} onChange={event => setFrom(event.target.value)} /></FormField>
+      <FormField label="Through"><Input type="date" value={through} onChange={event => setThrough(event.target.value)} /></FormField>
     </div>
-    <section className="panel"><h2>Allocations</h2><ul className="unstyled">{budgets.map(item => <li className="row" key={item.id}>
-      <span>{projects.find(projectRow => projectRow.id === item.project)?.name} · {sources.find(sourceRow => sourceRow.id === item.source)?.label}</span>
-      <span>Allocated {mad(item.allocated)} · Committed {mad(item.committed)} · Spent {mad(item.spent)} · Available {mad(item.available)}</span>
-    </li>)}</ul></section>
-    <section className="panel"><h2>Expenses</h2><p>Net total {mad(filtered.reduce((sum, item) => sum + item.amount, 0))}</p>
+    <Card as="section"><h2>Allocations</h2>
+      {budgets.length ? <Table.Root caption="Allocations by project and funding source">
+        <Table.Header><Table.Row>
+          <Table.ColumnHeaderCell>Project</Table.ColumnHeaderCell>
+          <Table.ColumnHeaderCell>Source</Table.ColumnHeaderCell>
+          <Table.ColumnHeaderCell>Allocated</Table.ColumnHeaderCell>
+          <Table.ColumnHeaderCell>Committed</Table.ColumnHeaderCell>
+          <Table.ColumnHeaderCell>Spent</Table.ColumnHeaderCell>
+          <Table.ColumnHeaderCell>Available</Table.ColumnHeaderCell>
+        </Table.Row></Table.Header>
+        <Table.Body>{budgets.map(item => <Table.Row key={item.id}>
+          <Table.RowHeaderCell>{projects.find(row => row.id === item.project)?.name ?? '—'}</Table.RowHeaderCell>
+          <Table.Cell>{sources.find(row => row.id === item.source)?.label ?? '—'}</Table.Cell>
+          <Table.Cell>{mad(item.allocated)}</Table.Cell>
+          <Table.Cell>{mad(item.committed)}</Table.Cell>
+          <Table.Cell>{mad(item.spent)}</Table.Cell>
+          <Table.Cell>{mad(item.available)}</Table.Cell>
+        </Table.Row>)}</Table.Body>
+      </Table.Root> : <Empty title="No allocations match these filters." />}
+    </Card>
+    <Card as="section"><h2>Expenses</h2><p>Net total {mad(filtered.reduce((sum, item) => sum + item.amount, 0))}</p>
       <ul className="unstyled">{filtered.map(item => <li className="row" key={item.id}>
         <Link to={'/club/finance/' + item.id}>{item.description}</Link><span>{dayLabel(item.spent)} · {mad(item.amount)}</span>
       </li>)}</ul>
-    </section>
+    </Card>
     <div className="split">
-      <form className="panel form" onSubmit={event => {
+      <Card as="form" className="form" onSubmit={event => {
         const input = fields(event);
         void change.run(() => rpc('create_source',{ source_kind: input.get('kind'), source_label: input.get('label'), sponsor_company: input.get('company') || null }));
       }}>
-        <h2>New funding source</h2><label>Label<input name="label" maxLength={180} required /></label>
-        <label>Type<select name="kind"><option>AUI</option><option value="sponsor">Sponsor</option><option value="other">Other</option></select></label>
-        <label>Sponsor, when applicable<select name="company"><option value="">None</option>
-          {companies.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-        <button disabled={change.busy}>Create source</button>
-      </form>
-      <form className="panel form" onSubmit={event => {
+        <h2>New funding source</h2><FormField label="Label"><Input name="label" maxLength={180} required /></FormField>
+        <FormField label="Type"><Select name="kind"><option>AUI</option><option value="sponsor">Sponsor</option><option value="other">Other</option></Select></FormField>
+        <FormField label="Sponsor, when applicable"><Select name="company"><option value="">None</option>
+          {companies.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</Select></FormField>
+        <Button disabled={change.busy}>Create source</Button>
+      </Card>
+      <Card as="form" className="form" onSubmit={event => {
         const input = fields(event);
         void change.run(async () => rpc('create_allocation',{ project_id: input.get('project'), source_id: input.get('source'),
           cents: cents(input.get('budget')), starts_on: input.get('starts'), ends_on: input.get('ends') }));
       }}>
         <h2>Allocate funds</h2>
-        <label>Project<select name="project" required><option value="">Select project</option>
-          {projects.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-        <label>Source<select name="source" required><option value="">Select source</option>
-          {sources.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
-        <label>Amount, MAD<input name="budget" type="number" min={0} step=".01" required /></label>
-        <label>Starts<input name="starts" type="date" required /></label><label>Ends<input name="ends" type="date" required /></label>
-        <button disabled={change.busy}>Create allocation</button>
-      </form>
+        <FormField label="Project"><Select name="project" required><option value="">Select project</option>
+          {projects.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</Select></FormField>
+        <FormField label="Source"><Select name="source" required><option value="">Select source</option>
+          {sources.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</Select></FormField>
+        <FormField label="Amount, MAD"><Input name="budget" type="number" min={0} step=".01" required /></FormField>
+        <FormField label="Starts"><Input name="starts" type="date" required /></FormField><FormField label="Ends"><Input name="ends" type="date" required /></FormField>
+        <Button disabled={change.busy}>Create allocation</Button>
+      </Card>
     </div>
   </Page>;
 }

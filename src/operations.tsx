@@ -1,10 +1,11 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { Link, NavLink, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { CopyLink, Empty, InlineError, Markdown, Page, Status, Unavailable } from './components.tsx';
 import { api, data, rpc, useMutation, useResource, useWorkspace } from './data.ts';
 import { PrivateImage, uploadImage } from './media.tsx';
 import { clubTimeZone, localDay } from './domain.ts';
 import { csvRows } from '../supabase/functions/_shared/csv.ts';
+import { Badge, Button, ButtonLink, Card, Checkbox, Disclosure, FileInput, FormField, Input, NavigationLink, Select, Subnav, Textarea } from './components/ui/index.tsx';
 
 type Person = { id: string; name: string };
 type CalendarEntry = { id: string; title: string; starts: string; ends: string; room: string; sequence: number; cancelled: boolean };
@@ -77,7 +78,7 @@ function iCalendar(entry: CalendarEntry) {
 }
 
 function CalendarExport({ entry }: { entry: CalendarEntry }) {
-  return <button type="button" onClick={() => asFile(iCalendar(entry), 'axis-event.ics', 'text/calendar;charset=utf-8')}>Download calendar file</button>;
+  return <Button type="button" onClick={() => asFile(iCalendar(entry), 'axis-event.ics', 'text/calendar;charset=utf-8')}>Download calendar file</Button>;
 }
 
 export function Calendar() {
@@ -85,8 +86,8 @@ export function Calendar() {
   const [month, setMonth] = useState(localDay().slice(0, 7));
   const items = result.value?.filter(entry => !month || localValue(entry.starts).startsWith(month));
   return <Page title="Calendar">
-    <div className="filters"><label>Month<input type="month" value={month} onChange={event => setMonth(event.target.value)} /></label>
-      <button onClick={() => setMonth(localDay().slice(0, 7))}>This month</button></div>
+    <div className="filters"><FormField label="Month"><Input type="month" value={month} onChange={event => setMonth(event.target.value)} /></FormField>
+      <Button onClick={() => setMonth(localDay().slice(0, 7))}>This month</Button></div>
     {!items ? <Status error={result.error} retry={result.retry} /> : items.length ? <ul className="unstyled">
       {items.map(entry => <li key={entry.id} className="row"><div>
         <strong>{entry.title}</strong><p>{clubDateTime(entry.starts)} · {entry.room}{entry.cancelled ? ' · Cancelled' : ''}</p>
@@ -121,10 +122,10 @@ export function Events({ history, templates }: { history?: boolean; templates?: 
   const { events, people, activeTemplate, boards, photos } = result.value;
   const entry = events.find(item => item.id === eventId);
   const newEvent = eventId === 'new';
-  const tabs = <nav className="tabs" aria-label="Event sections">
-    <NavLink to="/club/events" end>Upcoming</NavLink><NavLink to="/club/events/history">History</NavLink>
-    <NavLink to="/club/events/template">Template</NavLink>
-  </nav>;
+  const tabs = <Subnav aria-label="Event sections">
+    <NavigationLink to="/club/events" end>Upcoming</NavigationLink><NavigationLink to="/club/events/history">History</NavigationLink>
+    <NavigationLink to="/club/events/template">Template</NavigationLink>
+  </Subnav>;
   if (templates) return <Page title="Event template">{tabs}
     <InlineError>{change.error}</InlineError>
     <form className="form" onSubmit={event => {
@@ -134,9 +135,9 @@ export function Events({ history, templates }: { history?: boolean; templates?: 
         template_title: form.get('title'), ordered_steps: String(form.get('steps') || '').split('\n').map(step => step.trim()).filter(Boolean),
       }));
     }}>
-      <label>Template name<input name="title" required defaultValue={activeTemplate?.title} maxLength={140} /></label>
-      <label>One step per line<textarea name="steps" required defaultValue={activeTemplate?.steps.join('\n')} rows={12} /></label>
-      <button className="primary" disabled={change.busy}>Save template revision</button>
+      <FormField label="Template name"><Input name="title" required defaultValue={activeTemplate?.title} maxLength={140} /></FormField>
+      <FormField label="One step per line"><Textarea name="steps" required defaultValue={activeTemplate?.steps.join('\n')} rows={12} /></FormField>
+      <Button variant="primary" loading={change.busy}>Save template revision</Button>
     </form>
   </Page>;
   if (eventId && !entry && !newEvent) return <Unavailable />;
@@ -150,7 +151,7 @@ export function Events({ history, templates }: { history?: boolean; templates?: 
     return <Page title={entry?.title || 'New event'} actions={entry && <CopyLink />}>{tabs}
       <InlineError>{change.error}</InlineError>
       <div className="split">
-        <form className="form panel" onSubmit={event => {
+        <Card as="form" className="form" onSubmit={event => {
           event.preventDefault();
           const form = new FormData(event.currentTarget);
           void change.run(async () => rpc<string>('save_event', {
@@ -162,33 +163,33 @@ export function Events({ history, templates }: { history?: boolean; templates?: 
             },
           }), id => navigate('/club/events/' + id));
         }}>
-          <label>Title<input name="title" required maxLength={180} defaultValue={entry?.title} /></label>
+          <FormField label="Title"><Input name="title" required maxLength={180} defaultValue={entry?.title} /></FormField>
           <div className="form-grid">
-            <label>Starts, Casablanca time<input name="starts" type="datetime-local" required defaultValue={entry && localValue(entry.starts)} /></label>
-            <label>Ends, Casablanca time<input name="ends" type="datetime-local" required defaultValue={entry && localValue(entry.ends)} /></label>
-            <label>Room<input name="room" required maxLength={160} defaultValue={entry?.room} /></label>
-            <label>Organiser<select name="organiser" required defaultValue={entry?.organiser || ''}>
+            <FormField label="Starts, Casablanca time"><Input name="starts" type="datetime-local" required defaultValue={entry && localValue(entry.starts)} /></FormField>
+            <FormField label="Ends, Casablanca time"><Input name="ends" type="datetime-local" required defaultValue={entry && localValue(entry.ends)} /></FormField>
+            <FormField label="Room"><Input name="room" required maxLength={160} defaultValue={entry?.room} /></FormField>
+            <FormField label="Organiser"><Select name="organiser" required defaultValue={entry?.organiser || ''}>
               <option value="">Select an organiser</option>{people.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}
-            </select></label>
-            <label>Audience<input name="audience" maxLength={400} defaultValue={entry?.audience} /></label>
-            <label>Expected attendance<input name="expected" type="number" min={0} required defaultValue={entry?.expected || 0} /></label>
-            <label>Planning budget, MAD<input name="budget" type="number" min={0} step=".01" required defaultValue={(entry?.budget || 0) / 100} /></label>
-            <label>Status<select name="status" defaultValue={entry?.status || 'Planning'}>
+            </Select></FormField>
+            <FormField label="Audience"><Input name="audience" maxLength={400} defaultValue={entry?.audience} /></FormField>
+            <FormField label="Expected attendance"><Input name="expected" type="number" min={0} required defaultValue={entry?.expected || 0} /></FormField>
+            <FormField label="Planning budget, MAD"><Input name="budget" type="number" min={0} step=".01" required defaultValue={(entry?.budget || 0) / 100} /></FormField>
+            <FormField label="Status"><Select name="status" defaultValue={entry?.status || 'Planning'}>
               {(entry ? eventStates : eventStates.slice(0,2)).map(state => <option key={state}>{state}</option>)}
-            </select></label>
-            {entry && <label>Attendance<input name="attended" type="number" min={0} defaultValue={entry.attended ?? ''} /></label>}
+            </Select></FormField>
+            {entry && <FormField label="Attendance"><Input name="attended" type="number" min={0} defaultValue={entry.attended ?? ''} /></FormField>}
           </div>
-          {entry && <label>Report link<input name="report" type="url" defaultValue={entry.report || ''} /></label>}
-          <button className="primary" disabled={change.busy}>{entry ? 'Save event' : 'Create event and board'}</button>
-        </form>
-        {entry && <section className="panel"><h2>Event coordination</h2>
+          {entry && <FormField label="Report link"><Input name="report" type="url" defaultValue={entry.report || ''} /></FormField>}
+          <Button variant="primary" loading={change.busy}>{entry ? 'Save event' : 'Create event and board'}</Button>
+        </Card>
+        {entry && <Card as="section"><h2>Event coordination</h2>
           {entry.approved_at && <p>Approved {clubDateTime(entry.approved_at)}</p>}
           {parent && <p><Link to={'/boards/' + parent.id}>Open event tasks</Link></p>}
           <CalendarExport entry={{ ...entry, cancelled: entry.status === 'Cancelled' }} />
           <p>{roomTo && <a href={'mailto:' + roomTo + '?subject=' + encodeURIComponent('Room booking · ' + entry.title)
             + '&body=' + encodeURIComponent(booking)}>Draft room booking email</a>}</p>
-          <button onClick={() => void navigator.clipboard.writeText(booking).then(() => setDraftNote('Draft copied.'))
-            .catch(() => setDraftNote(booking))}>Copy room booking draft</button>
+          <Button onClick={() => void navigator.clipboard.writeText(booking).then(() => setDraftNote('Draft copied.'))
+            .catch(() => setDraftNote(booking))}>Copy room booking draft</Button>
           <p aria-live="polite">{draftNote}</p>
           <h2>Event photos</h2>
           {photos.map(photo => <figure key={photo.id} className="media-preview">
@@ -205,13 +206,13 @@ export function Events({ history, templates }: { history?: boolean; templates?: 
                 evidence: values.get('evidence'),subjects: [] });
             },() => form.reset());
           }}>
-            <label>Event photo<input name="photo" type="file" accept="image/jpeg,image/png,image/webp" required /></label>
-            <label>Image description<input name="alt" maxLength={500} required /></label>
-            <label>Consent evidence reference<input name="evidence" maxLength={500} required /></label>
-            <label><input name="verified" type="checkbox" required /> Consent for internal use recorded</label>
-            <button disabled={change.busy}>Upload photo</button>
+            <FormField label="Event photo"><FileInput name="photo" accept="image/jpeg,image/png,image/webp" required /></FormField>
+            <FormField label="Image description"><Input name="alt" maxLength={500} required /></FormField>
+            <FormField label="Consent evidence reference"><Input name="evidence" maxLength={500} required /></FormField>
+            <FormField checkbox label="Consent for internal use recorded"><Checkbox name="verified" required /></FormField>
+            <Button disabled={change.busy}>Upload photo</Button>
           </form>
-        </section>}
+        </Card>}
       </div>
     </Page>;
   }
@@ -222,13 +223,13 @@ export function Events({ history, templates }: { history?: boolean; templates?: 
     return past === Boolean(history) && (!filter || item.status === filter) && (!after || day >= after) && (!before || day <= before)
       && [item.title,item.room,organiser].some(value => value.toLowerCase().includes(search.toLowerCase()));
   });
-  return <Page title={history ? 'Event history' : 'Events'} actions={<Link className="button primary" to="/club/events/new">New event</Link>}>
+  return <Page title={history ? 'Event history' : 'Events'} actions={<ButtonLink variant="primary" to="/club/events/new">New event</ButtonLink>}>
     {tabs}<div className="filters">
-      <label>Search<input value={search} onChange={event => setSearch(event.target.value)} /></label>
-      <label>Status<select value={filter} onChange={event => setFilter(event.target.value)}><option value="">All</option>
-        {eventStates.map(state => <option key={state}>{state}</option>)}</select></label>
-      <label>From<input type="date" value={after} onChange={event => setAfter(event.target.value)} /></label>
-      <label>Through<input type="date" value={before} onChange={event => setBefore(event.target.value)} /></label>
+      <FormField label="Search"><Input value={search} onChange={event => setSearch(event.target.value)} /></FormField>
+      <FormField label="Status"><Select value={filter} onChange={event => setFilter(event.target.value)}><option value="">All</option>
+        {eventStates.map(state => <option key={state}>{state}</option>)}</Select></FormField>
+      <FormField label="From"><Input type="date" value={after} onChange={event => setAfter(event.target.value)} /></FormField>
+      <FormField label="Through"><Input type="date" value={before} onChange={event => setBefore(event.target.value)} /></FormField>
     </div>
     {visible.length ? <ul className="unstyled">{visible.map(item => <li className="row" key={item.id}>
       <Link to={'/club/events/' + item.id}>{item.title}</Link><span>{clubDateTime(item.starts)} · {item.status}</span>
@@ -249,25 +250,25 @@ export function HelperTask({ taskId }: { taskId: string }) {
   const update = (fields: Record<string, unknown>) =>
     rpc('helper_progress', { task_id: taskId, change: fields, expected: card.version });
   return <Page title={card.title} actions={<CopyLink />}>
-    <InlineError>{change.error}</InlineError><section className="panel"><Markdown source={card.body} /></section>
-    <form className="panel form" onSubmit={event => {
+    <InlineError>{change.error}</InlineError><Card as="section"><Markdown source={card.body} /></Card>
+    <Card as="form" className="form" onSubmit={event => {
       event.preventDefault();
       const fields = new FormData(event.currentTarget);
       void change.run(() => update({ status: fields.get('status'), blocked: fields.has('blocked'), reason: fields.get('reason') }));
     }}>
-      <label>Status<select name="status" defaultValue={card.status === 'backlog' ? 'todo' : card.status}>
+      <FormField label="Status"><Select name="status" defaultValue={card.status === 'backlog' ? 'todo' : card.status}>
         <option value="todo">To do</option><option value="doing">In progress</option>
         <option value="review">Review</option><option value="done">Done</option>
-      </select></label>
-      <label><input name="blocked" type="checkbox" defaultChecked={card.blocked} /> Blocked</label>
-      <label>Blocked reason<input name="reason" defaultValue={card.reason || ''} /></label>
-      <button disabled={change.busy}>Save progress</button>
-    </form>
-    <section className="panel"><h2>Checklist</h2><ul className="unstyled">{card.checks.map(item =>
-      <li key={item.id} className="row"><label><input type="checkbox" checked={item.checked} disabled={change.busy}
-        onChange={event => void change.run(() => update({ check: item.id, check_version: item.version, checked: event.target.checked }))} /> {item.body}</label></li>)}
-    </ul></section>
-    <section className="panel"><h2>Comments</h2>
+      </Select></FormField>
+      <FormField checkbox label="Blocked"><Checkbox name="blocked" defaultChecked={card.blocked} /></FormField>
+      <FormField label="Blocked reason"><Input name="reason" defaultValue={card.reason || ''} /></FormField>
+      <Button disabled={change.busy}>Save progress</Button>
+    </Card>
+    <Card as="section"><h2>Checklist</h2><ul className="unstyled">{card.checks.map(item =>
+      <li key={item.id} className="row"><FormField checkbox label={item.body}><Checkbox checked={item.checked} disabled={change.busy}
+        onChange={event => void change.run(() => update({ check: item.id, check_version: item.version, checked: event.target.checked }))} /></FormField></li>)}
+    </ul></Card>
+    <Card as="section"><h2>Comments</h2>
       <ul className="unstyled">{card.comments.map((comment,index) =>
         <li key={comment.created_at + index} className="row"><Markdown source={comment.body} /></li>)}</ul>
       <form className="form" onSubmit={event => {
@@ -275,8 +276,8 @@ export function HelperTask({ taskId }: { taskId: string }) {
         const form = event.currentTarget;
         const comment = new FormData(form).get('comment');
         void change.run(() => update({ comment }), () => form.reset());
-      }}><label>Comment<textarea name="comment" required maxLength={8000} /></label><button disabled={change.busy}>Post comment</button></form>
-    </section>
+      }}><FormField label="Comment"><Textarea name="comment" required maxLength={8000} /></FormField><Button disabled={change.busy}>Post comment</Button></form>
+    </Card>
   </Page>;
 }
 
@@ -305,7 +306,7 @@ export function Meetings({ club }: { club?: boolean }) {
   const creating = meetingId === 'new' && actor.board;
   if (meetingId && !record && !creating) return <Unavailable />;
   if (!record && !creating) return <Page title={club ? 'Meetings' : 'My meetings'} actions={club &&
-    <Link className="button primary" to="/club/meetings/new">New meeting</Link>}>
+    <ButtonLink variant="primary" to="/club/meetings/new">New meeting</ButtonLink>}>
     {meetings.length ? <ul className="unstyled">{meetings.map(item => <li className="row" key={item.id}>
       <Link to={'/meetings/' + item.id}>{clubDateTime(item.held)}</Link><span>{item.board_only ? 'Board only' : 'Attendees'}</span>
     </li>)}</ul> : <Empty title="No visible meetings." />}
@@ -318,10 +319,10 @@ export function Meetings({ club }: { club?: boolean }) {
   return <Page title={record ? clubDateTime(record.held) : 'New meeting'} actions={record && <CopyLink />}>
     <InlineError>{change.error}</InlineError>
     {record && <div className="split">
-      <section className="panel"><h2>Agenda</h2><Markdown source={record.agenda} /></section>
-      <section className="panel"><h2>Minutes</h2><Markdown source={record.minutes} /></section>
+      <Card as="section"><h2>Agenda</h2><Markdown source={record.agenda} /></Card>
+      <Card as="section"><h2>Minutes</h2><Markdown source={record.minutes} /></Card>
     </div>}
-    {actor.board && <form className="panel form" onSubmit={event => {
+    {actor.board && <Card as="form" className="form" onSubmit={event => {
       event.preventDefault();
       const form = new FormData(event.currentTarget);
       void change.run(async () => rpc<string>('save_meeting', {
@@ -331,45 +332,44 @@ export function Meetings({ club }: { club?: boolean }) {
       }), id => navigate('/meetings/' + id));
     }}>
       <h2>{record ? 'Edit meeting' : 'Meeting details'}</h2>
-      <label>Time in Casablanca<input name="held" type="datetime-local" required defaultValue={record && localValue(record.held)} /></label>
-      <label>Agenda<textarea name="agenda" required maxLength={10000} defaultValue={record?.agenda} /></label>
-      <label>Minutes<textarea name="minutes" maxLength={25000} defaultValue={record?.minutes} /></label>
-      <label><input name="board_only" type="checkbox" defaultChecked={record?.board_only ?? true} /> Board only</label>
-      <label>Attendees<select name="attendees" multiple defaultValue={attendees.map(item => item.person)}>
+      <FormField label="Time in Casablanca"><Input name="held" type="datetime-local" required defaultValue={record && localValue(record.held)} /></FormField>
+      <FormField label="Agenda"><Textarea name="agenda" required maxLength={10000} defaultValue={record?.agenda} /></FormField>
+      <FormField label="Minutes"><Textarea name="minutes" maxLength={25000} defaultValue={record?.minutes} /></FormField>
+      <FormField checkbox label="Board only"><Checkbox name="board_only" defaultChecked={record?.board_only ?? true} /></FormField>
+      <FormField label="Attendees"><Select name="attendees" multiple defaultValue={attendees.map(item => item.person)}>
         {people.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}
-      </select></label>
-      <button className="primary" disabled={change.busy}>Save meeting</button>
-    </form>}
-    {record && <section className="panel">
+      </Select></FormField>
+      <Button variant="primary" loading={change.busy}>Save meeting</Button>
+    </Card>}
+    {record && <Card as="section">
       <h2>Decisions</h2>
       {actor.board && <ul className="unstyled">{attendees.map(entry => <li className="row" key={entry.id}>
-        <label><input type="checkbox" checked={entry.present} disabled={change.busy} onChange={event =>
-          void change.run(() => data(api.from('attendance').update({ present: event.target.checked }).eq('id',entry.id)))} />
-        {people.find(person => person.id === entry.person)?.name}</label>
+        <FormField checkbox label={people.find(person => person.id === entry.person)?.name}><Checkbox checked={entry.present} disabled={change.busy} onChange={event =>
+          void change.run(() => data(api.from('attendance').update({ present: event.target.checked }).eq('id',entry.id)))} /></FormField>
       </li>)}</ul>}
-      {decisions.map(item => <article key={item.id} className="panel"><Markdown source={item.body} />
+      {decisions.map(item => <Card key={item.id} as="article"><Markdown source={item.body} />
         {item.action_task ? <Link to={'/tasks/' + item.action_task}>Open linked task</Link> : actor.board &&
-          <details><summary>Convert to task</summary><form className="form" onSubmit={event => submit(event, fields => rpc('convert_decision', {
+          <Disclosure title="Convert to task"><form className="form" onSubmit={event => submit(event, fields => rpc('convert_decision', {
             decision_id: item.id, lane_id: fields.get('lane'), title_text: fields.get('title'),
             instructions: fields.get('instructions'), due_on: fields.get('due') || null, assignees: fields.getAll('assignee'),
             reviewed: fields.has('reviewed'),
           }))}>
-            <label>Neutral task title<input name="title" required maxLength={200} /></label>
-            <label>Instructions<textarea name="instructions" maxLength={24000} /></label>
-            <label>Due date<input name="due" type="date" /></label>
-            <label>Destination<select name="lane" required>{[...lanes].sort((a, b) =>
+            <FormField label="Neutral task title"><Input name="title" required maxLength={200} /></FormField>
+            <FormField label="Instructions"><Textarea name="instructions" maxLength={24000} /></FormField>
+            <FormField label="Due date"><Input name="due" type="date" /></FormField>
+            <FormField label="Destination"><Select name="lane" required>{[...lanes].sort((a, b) =>
               Number(JSON.stringify(b.boards).includes('club')) - Number(JSON.stringify(a.boards).includes('club')),
-            ).map(lane => <option key={lane.id} value={lane.id}>{JSON.stringify(lane.boards).includes('club') ? 'Club · ' : ''}{lane.name}</option>)}</select></label>
-            <label>Assignees<select name="assignee" multiple>{people.map(person =>
-              <option key={person.id} value={person.id}>{person.name}</option>)}</select></label>
-            <label><input type="checkbox" name="reviewed" /> I reviewed the title and instructions for wider sharing</label>
-            <button disabled={change.busy}>Create linked task</button>
-          </form></details>}
-      </article>)}
+            ).map(lane => <option key={lane.id} value={lane.id}>{JSON.stringify(lane.boards).includes('club') ? 'Club · ' : ''}{lane.name}</option>)}</Select></FormField>
+            <FormField label="Assignees"><Select name="assignee" multiple>{people.map(person =>
+              <option key={person.id} value={person.id}>{person.name}</option>)}</Select></FormField>
+            <FormField checkbox label="I reviewed the title and instructions for wider sharing"><Checkbox name="reviewed" /></FormField>
+            <Button disabled={change.busy}>Create linked task</Button>
+          </form></Disclosure>}
+      </Card>)}
       {actor.board && <form className="form" onSubmit={event => submit(event, fields => data(
         api.from('decisions').insert({ meeting: record.id, body: fields.get('body') }),
-      ))}><label>New decision<textarea name="body" required maxLength={5000} /></label><button disabled={change.busy}>Record decision</button></form>}
-    </section>}
+      ))}><FormField label="New decision"><Textarea name="body" required maxLength={5000} /></FormField><Button disabled={change.busy}>Record decision</Button></form>}
+    </Card>}
   </Page>;
 }
 
@@ -388,11 +388,11 @@ export function Recruitment() {
   if (applicationId && !row) return <Unavailable />;
   const stages = ['New','Reviewed','Interview','Accepted','Rejected'];
   if (!row) return <Page title="Recruitment" actions={<Link to="/apply">Public application form</Link>}>
-    <div className="project-grid">{stages.map(stage => <section key={stage} className="project-card"><h2>{stage}</h2>
+    <div className="project-grid">{stages.map(stage => <Card key={stage} as="section" styleType="tile" className="project-card"><h2>{stage}</h2>
       <ul className="unstyled">{result.value!.filter(item => item.stage === stage).map(item => <li className="row" key={item.id}>
         <Link to={'/club/recruitment/' + item.id}>{item.name}</Link>
       </li>)}</ul>
-    </section>)}</div>
+    </Card>)}</div>
   </Page>;
   const next = row.stage === 'New' ? 'Reviewed' : row.stage === 'Reviewed' ? 'Interview' : row.stage === 'Interview' ? 'Accepted' : null;
   function review(stage: string) {
@@ -412,9 +412,9 @@ export function Recruitment() {
     <dl><dt>Email</dt><dd>{row.email}</dd><dt>Major</dt><dd>{row.major}</dd><dt>Graduation year</dt><dd>{row.grad_year}</dd>
       <dt>Teams</dt><dd>{row.teams.join(', ')}</dd><dt>Skills</dt><dd>{row.skills}</dd></dl>
     {next && <div className="actions">
-      <button className="primary" disabled={change.busy || (next === 'Accepted' && !actor.fresh)}
-        onClick={() => review(next)}>{next === 'Accepted' ? 'Accept and invite' : 'Move to ' + next}</button>
-      <button disabled={change.busy} onClick={() => review('Rejected')}>Reject</button>
+      <Button variant="primary" loading={change.busy} disabled={change.busy || (next === 'Accepted' && !actor.fresh)}
+        onClick={() => review(next)}>{next === 'Accepted' ? 'Accept and invite' : 'Move to ' + next}</Button>
+      <Button disabled={change.busy} onClick={() => review('Rejected')}>Reject</Button>
     </div>}
   </Page>;
 }
@@ -442,12 +442,14 @@ export function Companies() {
   const creating = companyId === 'new';
   if (companyId && !company && !creating) return <Unavailable />;
   if (!company && !creating) return <Page title="Sponsor pipeline" actions={<>
-    <Link className="button" to="/club/sponsors/import">Import CSV</Link><Link className="button primary" to="/club/sponsors/new">New company</Link>
+    <ButtonLink to="/club/sponsors/import">Import CSV</ButtonLink><ButtonLink variant="primary" to="/club/sponsors/new">New company</ButtonLink>
   </>}>
-    <div className="filters"><label>Search companies<input type="search" value={query} onChange={event => setQuery(event.target.value)} /></label></div>
+    <div className="filters"><FormField label="Search companies"><Input type="search" value={query} onChange={event => setQuery(event.target.value)} /></FormField></div>
     <ul className="unstyled">{companies.filter(item => item.name.toLowerCase().includes(query.toLowerCase())).map(item =>
       <li className="row" key={item.id}><Link to={'/club/sponsors/' + item.id}>{item.name}</Link><span>{item.stage}</span>
-        {item.follow_up && !['Signed','Declined'].includes(item.stage) && <span className={item.follow_up < localDay() ? 'urgent' : undefined}>{item.follow_up}</span>}
+        {item.follow_up && !['Signed','Declined'].includes(item.stage) && <span>
+          {item.follow_up < localDay() && <Badge urgent>Overdue</Badge>} {item.follow_up}
+        </span>}
       </li>)}</ul>
   </Page>;
   const associated = contacts.filter(item => item.company === company?.id);
@@ -460,7 +462,7 @@ export function Companies() {
       {company && <Link to={'/club/sponsors/' + company.id + '/page'}>Sponsor page</Link>}</>}>
     <InlineError>{change.error}</InlineError>
     <div className="split">
-      <form className="panel form" onSubmit={event => {
+      <Card as="form" className="form" onSubmit={event => {
         event.preventDefault();
         const values = new FormData(event.currentTarget);
         void change.run(async () => rpc<string>('save_company', {
@@ -471,30 +473,30 @@ export function Companies() {
           },
         }), id => navigate('/club/sponsors/' + id));
       }}>
-        <label>Company<input name="name" required maxLength={180} defaultValue={company?.name} /></label>
-        <label>Sector<input name="sector" maxLength={140} defaultValue={company?.sector || ''} /></label>
-        <label>Stage<select name="stage" defaultValue={company?.stage}>{companyStages.map(stage => <option key={stage}>{stage}</option>)}</select></label>
-        <label>Package<select name="package" defaultValue={company?.package || ''}>
+        <FormField label="Company"><Input name="name" required maxLength={180} defaultValue={company?.name} /></FormField>
+        <FormField label="Sector"><Input name="sector" maxLength={140} defaultValue={company?.sector || ''} /></FormField>
+        <FormField label="Stage"><Select name="stage" defaultValue={company?.stage}>{companyStages.map(stage => <option key={stage}>{stage}</option>)}</Select></FormField>
+        <FormField label="Package"><Select name="package" defaultValue={company?.package || ''}>
           <option value="">Undecided</option>{['Platinum','Gold','Silver','In-kind','Custom'].map(name => <option key={name}>{name}</option>)}
-        </select></label>
+        </Select></FormField>
         <p>Platinum {mad(4500000)} · Gold {mad(2500000)} · Silver {mad(700000)}</p>
-        <label>Offer, MAD<input name="offer" type="number" min={0} step=".01" defaultValue={company?.offer != null ? company.offer / 100 : ''} /></label>
-        <label>Terms<textarea name="terms" maxLength={4000} defaultValue={company?.terms || ''} /></label>
-        <label>Next follow-up<input name="follow_up" type="date" defaultValue={company?.follow_up || ''} /></label>
-        <label>Notes<textarea name="notes" maxLength={12000} defaultValue={company?.notes} /></label>
-        <button className="primary" disabled={change.busy}>{company ? 'Save company' : 'Add company'}</button>
-      </form>
+        <FormField label="Offer, MAD"><Input name="offer" type="number" min={0} step=".01" defaultValue={company?.offer != null ? company.offer / 100 : ''} /></FormField>
+        <FormField label="Terms"><Textarea name="terms" maxLength={4000} defaultValue={company?.terms || ''} /></FormField>
+        <FormField label="Next follow-up"><Input name="follow_up" type="date" defaultValue={company?.follow_up || ''} /></FormField>
+        <FormField label="Notes"><Textarea name="notes" maxLength={12000} defaultValue={company?.notes} /></FormField>
+        <Button variant="primary" loading={change.busy}>{company ? 'Save company' : 'Add company'}</Button>
+      </Card>
       {company && <div>
-        <section className="panel"><h2>Contacts</h2><ul className="unstyled">{associated.map(item =>
+        <Card as="section"><h2>Contacts</h2><ul className="unstyled">{associated.map(item =>
           <li className="row" key={item.id}><span>{item.name}</span><span>{item.email}</span></li>)}</ul>
           <form className="form" onSubmit={event => submit(event, values => data(api.from('contacts').insert({
             company: company.id, name: values.get('name'), email: String(values.get('email') || '').trim().toLowerCase(),
           })))}>
-            <label>Name<input name="name" required maxLength={140} /></label><label>Email<input name="email" type="email" required maxLength={254} /></label>
-            <button disabled={change.busy}>Add contact</button>
+            <FormField label="Name"><Input name="name" required maxLength={140} /></FormField><FormField label="Email"><Input name="email" type="email" required maxLength={254} /></FormField>
+            <Button disabled={change.busy}>Add contact</Button>
           </form>
-        </section>
-        <section className="panel"><h2>Correspondence</h2><ul className="unstyled">{correspondence.filter(item =>
+        </Card>
+        <Card as="section"><h2>Correspondence</h2><ul className="unstyled">{correspondence.filter(item =>
           associated.some(contact => contact.id === item.contact)).map(item => <li className="row" key={item.id}>
           <div><strong>{item.subject}</strong><p>{item.direction} · {clubDateTime(item.sent)}</p><p>{item.summary}</p></div>
         </li>)}</ul>
@@ -502,14 +504,14 @@ export function Companies() {
             contact: values.get('contact'), direction: values.get('direction'), sent: utcValue(values.get('sent')),
             subject: values.get('subject'), summary: values.get('summary'), logged_by: actor.person,
           })))}>
-            <label>Contact<select name="contact">{associated.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-            <label>Direction<select name="direction"><option value="outbound">Outbound</option><option value="inbound">Inbound</option></select></label>
-            <label>Sent, Casablanca time<input name="sent" required type="datetime-local" /></label>
-            <label>Subject<input name="subject" required maxLength={240} /></label>
-            <label>Summary<textarea name="summary" required maxLength={5000} /></label>
-            <button disabled={change.busy}>Log correspondence</button>
+            <FormField label="Contact"><Select name="contact">{associated.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</Select></FormField>
+            <FormField label="Direction"><Select name="direction"><option value="outbound">Outbound</option><option value="inbound">Inbound</option></Select></FormField>
+            <FormField label="Sent, Casablanca time"><Input name="sent" required type="datetime-local" /></FormField>
+            <FormField label="Subject"><Input name="subject" required maxLength={240} /></FormField>
+            <FormField label="Summary"><Textarea name="summary" required maxLength={5000} /></FormField>
+            <Button disabled={change.busy}>Log correspondence</Button>
           </form>}
-        </section>
+        </Card>
       </div>}
     </div>
   </Page>;
@@ -547,28 +549,27 @@ export function CompanyImport() {
   }
   return <Page title="Import companies" actions={<Link to="/club/sponsors">Sponsor pipeline</Link>}>
     <InlineError>{fileError || change.error}</InlineError>
-    <div className="form panel">
-      <label>UTF-8 CSV file<input type="file" accept=".csv,text/csv" onChange={event => void upload(event.target.files?.[0])} /></label>
+    <Card className="form">
+      <FormField label="UTF-8 CSV file"><FileInput accept=".csv,text/csv" onChange={event => void upload(event.target.files?.[0])} /></FormField>
       {headers.length > 0 && <>
         {Object.entries({ company: 'Company name', sector: 'Sector', name: 'Contact name', email: 'Contact email', currency: 'Currency' }).map(([key,label]) =>
-          <label key={key}>{label}<select value={columns[key] || ''} onChange={event => {
+          <FormField key={key} label={label}><Select value={columns[key] || ''} onChange={event => {
             setColumns(current => ({ ...current, [key]: event.target.value })); setPreview(undefined);
-          }}><option value="">Select a column</option>{headers.map(header => <option key={header}>{header}</option>)}</select></label>)}
-        <button disabled={!columns.company || change.busy} onClick={() => send(false)}>Preview rows</button>
+          }}><option value="">Select a column</option>{headers.map(header => <option key={header}>{header}</option>)}</Select></FormField>)}
+        <Button disabled={!columns.company || change.busy} onClick={() => send(false)}>Preview rows</Button>
       </>}
-    </div>
-    {preview && <section className="panel">
+    </Card>
+    {preview && <Card as="section">
       <h2>Import review</h2>
       {preview.already_imported ? <p>This file was already imported.</p> : <>
         <p>{preview.valid} valid · {preview.rejected} rejected{preview.committed ? ' · Saved' : ''}</p>
         <ul className="unstyled">{preview.rows?.map(row => <li key={row.row} className="row">
           <span>Row {row.row} · {row.company}</span><span>{row.error || (row.match ? 'Existing company' : 'New company')}</span>
         </li>)}</ul>
-        {preview.requires_merge && <label><input type="checkbox" checked={merge} onChange={event => setMerge(event.target.checked)} />
-          Merge the listed matches</label>}
-        {!preview.committed && <button className="primary" disabled={change.busy || Boolean(preview.rejected) || Boolean(preview.requires_merge && !merge)}
-          onClick={() => send(true)}>Commit import</button>}
+        {preview.requires_merge && <FormField checkbox label="Merge the listed matches"><Checkbox checked={merge} onChange={event => setMerge(event.target.checked)} /></FormField>}
+        {!preview.committed && <Button variant="primary" loading={change.busy} disabled={change.busy || Boolean(preview.rejected) || Boolean(preview.requires_merge && !merge)}
+          onClick={() => send(true)}>Commit import</Button>}
       </>}
-    </section>}
+    </Card>}
   </Page>;
 }

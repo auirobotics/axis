@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import type { Session } from '@supabase/supabase-js';
 import { en } from './catalog.ts';
 import { api, configured, data, rpc, useInvalidation, useResource, Workspace, type Actor } from './data.ts';
@@ -12,6 +12,7 @@ import { Contributions, JournalScreen, ShareSponsor, SponsorPage } from './shari
 import { Apply } from './apply.tsx';
 import { Calendar, Companies, CompanyImport, Events, Meetings, Recruitment } from './operations.tsx';
 import './style.css';
+import { AxisTheme, Button, Card, FormField, Input, MoreMenu, Navigation, NavigationLink, ShellLayout } from './components/ui/index.tsx';
 
 let confirmationToken: string | null = null;
 if (location.pathname === '/auth/confirm') {
@@ -64,32 +65,31 @@ function SignIn({ confirm, authenticated }: { confirm?: boolean; authenticated: 
     <header className="sign-in-brand"><Logo /></header>
     <div className="sign-in-content">
       <section className="sign-in-title">
-        <p className="eyebrow">AUI Robotics Club</p>
         <h1>Axis</h1>
         <p>Projects and club operations.</p>
       </section>
-      <section className="sign-in-form">
+      <Card as="section" styleType="tile" className="sign-in-form">
         <h2>{confirm ? 'Confirm sign-in' : 'Sign in'}</h2>
         {confirm ? <>
           <p>Confirm to open Axis on this device.</p>
-          {confirmationToken && <button className="primary" disabled={busy} onClick={() => void redeem()}>
+          {confirmationToken && <Button variant="primary" loading={busy} onClick={() => void redeem()}>
             {busy ? 'Confirming…' : 'Confirm sign-in'}
-          </button>}
+          </Button>}
           {!confirmationToken && !error && <p>This link is unavailable.</p>}
           <p><Link to="/sign-in">Request a fresh link</Link></p>
         </> : <form onSubmit={request} className="form">
-          <label>Invited email address<input name="email" type="email" autoComplete="email" required maxLength={254} /></label>
-          <button className="primary" disabled={busy}>{busy ? 'Requesting…' : 'Send sign-in link'}</button>
+          <FormField label="Invited email address"><Input name="email" type="email" autoComplete="email" required maxLength={254} /></FormField>
+          <Button variant="primary" loading={busy}>{busy ? 'Requesting…' : 'Send sign-in link'}</Button>
           <p role="status">{message}</p>
         </form>}
         <InlineError>{error}</InlineError>
-      </section>
+      </Card>
     </div>
     <footer><a href={'mailto:' + en.support}>Contact AUI Robotics Club</a></footer>
   </main>;
 }
 
-function App() {
+function App({ onThemeChange }: { onThemeChange: (theme: string) => void }) {
   const { pathname } = useLocation();
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [actor, setActor] = useState<Actor | null>();
@@ -158,31 +158,35 @@ function App() {
   if (!online) return <main className="fallback" id="main"><Logo /><Status error={en.offline} /></main>;
   if (pathname === '/apply') return <Apply />;
   if (pathname === '/auth/confirm') return <SignIn confirm authenticated={refresh} />;
-  if (session === undefined || (session && (actor === undefined || actorOwner !== sessionUser))) return <Status />;
+  if (session === undefined || (session && (actor === undefined || actorOwner !== sessionUser))) {
+    return <main className="fallback" id="main"><Status /></main>;
+  }
   if (!session) {
     if (/^\/(s|projects|tasks|boards)\/[a-z0-9/-]+$/.test(pathname)) sessionStorage.setItem('axis-return',pathname);
     return <SignIn authenticated={refresh} />;
   }
   if (!actor) return <main className="fallback" id="main"><Logo />
     <Status error={problem || en.invalidSession} retry={refresh} />
-    <button onClick={() => void signOut()}>Return to sign-in</button>
+    <Button onClick={() => void signOut()}>Return to sign-in</Button>
   </main>;
   return <Workspace.Provider key={actor.person} value={{ actor, epoch, refresh, signOut }}>
-    <Shell actor={actor} signOut={signOut} />
+    <Shell actor={actor} signOut={signOut} onThemeChange={onThemeChange} />
   </Workspace.Provider>;
 }
 
-function Shell({ actor, signOut }: { actor: Actor; signOut: () => Promise<void> }) {
+function Shell({ actor, signOut, onThemeChange }: {
+  actor: Actor; signOut: () => Promise<void>; onThemeChange: (theme: string) => void;
+}) {
   useInvalidation('axis:person:' + actor.person);
   const theme = useResource('theme:' + actor.person, async () => actor.internal
     ? data<{ theme: string } | null>(api.from('preferences').select('theme').eq('person', actor.person).maybeSingle())
     : null);
+  const preference = theme.value?.theme;
   useEffect(() => {
-    document.documentElement.dataset.theme = theme.value?.theme || 'system';
-    return () => { delete document.documentElement.dataset.theme; };
-  }, [theme.value]);
+    if (preference) onThemeChange(preference);
+  }, [preference, onThemeChange]);
+  useEffect(() => () => onThemeChange('system'), [onThemeChange]);
   const [signOutError, setSignOutError] = useState('');
-  const [more, setMore] = useState(false);
   function logout() {
     setSignOutError('');
     void signOut().catch((error: Error) => setSignOutError(error.message));
@@ -191,7 +195,7 @@ function Shell({ actor, signOut }: { actor: Actor; signOut: () => Promise<void> 
   const sponsor = /^\/s\/([a-z0-9-]+)$/.exec(pathname);
   if (actor.external && sponsor) return <SponsorPage slug={sponsor[1]} />;
   if (actor.external) return <main className="fallback" id="main"><Logo />
-    <Unavailable /><button onClick={logout}>{en.signOut}</button><InlineError>{signOutError}</InlineError>
+    <Unavailable /><Button onClick={logout}>{en.signOut}</Button><InlineError>{signOutError}</InlineError>
   </main>;
   const links = [
     ...(actor.member ? [{ to: '/me/tasks', label: en.taskTitle, icon: 'tasks' as const }] : []),
@@ -199,30 +203,29 @@ function Shell({ actor, signOut }: { actor: Actor; signOut: () => Promise<void> 
     { to: '/inbox', label: en.inboxTitle, icon: 'inbox' as const },
   ];
   const sideFooter = <>
-    {actor.member && <NavLink to="/members">{en.members}</NavLink>}
-    {actor.board && <NavLink className="more-club" to="/club">{en.clubTitle}</NavLink>}
-    <NavLink to="/calendar">Calendar</NavLink>
-    <NavLink to="/me/meetings">My meetings</NavLink>
-    {actor.member && <><NavLink to="/me/loans">My loans</NavLink><NavLink to="/me/requests">My requests</NavLink><NavLink to="/me/contributions">My contributions</NavLink></>}
-    <NavLink to="/me/settings">{en.settings}</NavLink>
-    <button className="quiet" onClick={logout}>{en.signOut}</button>
-    <InlineError>{signOutError}</InlineError>
+    {actor.member && <NavigationLink to="/members">{en.members}</NavigationLink>}
+    <NavigationLink to="/calendar">Calendar</NavigationLink>
+    <NavigationLink to="/me/meetings">My meetings</NavigationLink>
+    {actor.member && <><NavigationLink to="/me/loans">My loans</NavigationLink><NavigationLink to="/me/requests">My requests</NavigationLink><NavigationLink to="/me/contributions">My contributions</NavigationLink></>}
+    <NavigationLink to="/me/settings">{en.settings}</NavigationLink>
+    <Button variant="quiet" onClick={logout}>{en.signOut}</Button>
   </>;
   const requireBoard = (element: ReactNode) => actor.board ? element : <Unavailable />;
   const requireMember = (element: ReactNode) => actor.member ? element : <Unavailable />;
-  return <div className="layout">
-    <a className="skip" href="#main">Skip to content</a>
+  return <ShellLayout>
     <aside className="rail">
       <Link className="product" to="/" aria-label="Axis dashboard">Axis</Link>
-      <nav aria-label="Workspace">
-        {actor.member && <NavLink to="/" end><Icon name="home" />{en.home}</NavLink>}
-        {links.map(link => <NavLink key={link.to} to={link.to}><Icon name={link.icon} />{link.label}</NavLink>)}
-        {actor.board && <NavLink to="/club"><Icon name="club" />{en.clubTitle}</NavLink>}
-      </nav>
-      <div className="rail-bottom">{sideFooter}<Logo /></div>
+      <Navigation aria-label="Workspace" className="rail-main">
+        {actor.member && <NavigationLink to="/" end><Icon name="home" />{en.home}</NavigationLink>}
+        {links.map(link => <NavigationLink key={link.to} to={link.to}><Icon name={link.icon} />{link.label}</NavigationLink>)}
+        {actor.board && <NavigationLink to="/club"><Icon name="club" />{en.clubTitle}</NavigationLink>}
+      </Navigation>
+      <Navigation aria-label="Account and club resources" className="rail-bottom">{sideFooter}</Navigation>
+      <div className="rail-brand"><Logo /></div>
     </aside>
     <header className="mobile-header"><Link className="product" to="/">Axis</Link><Logo /></header>
     <main id="main" className="main-content" tabIndex={-1}>
+      <InlineError>{signOutError}</InlineError>
       <Routes>
         <Route index element={actor.member ? <Dashboard /> : <Navigate to="/projects" replace />} />
         <Route path="/sign-in" element={<Navigate to="/" replace />} />
@@ -272,21 +275,25 @@ function Shell({ actor, signOut }: { actor: Actor; signOut: () => Promise<void> 
         <Route path="*" element={<Unavailable />} />
       </Routes>
     </main>
-    {more && <nav className="mobile-more" aria-label="More destinations" onClick={() => setMore(false)}>
-      {sideFooter}
-    </nav>}
-    <nav className="mobile-nav" aria-label="Workspace">
-      {links.map(link => <NavLink key={link.to} to={link.to} onClick={() => setMore(false)}>
+    <Navigation className="mobile-nav" aria-label="Workspace">
+      {actor.member && <NavigationLink to="/" end><Icon name="home" />{en.home}</NavigationLink>}
+      {links.map(link => <NavigationLink key={link.to} to={link.to}>
         <Icon name={link.icon} />{link.label}
-      </NavLink>)}
-      <button type="button" aria-expanded={more} onClick={() => setMore(value => !value)}>
-        <Icon name="more" />More
-      </button>
-    </nav>
-  </div>;
+      </NavigationLink>)}
+      <MoreMenu label="More" icon={<Icon name="more" />}>
+        {actor.board && <NavigationLink to="/club">{en.clubTitle}</NavigationLink>}
+        {sideFooter}
+      </MoreMenu>
+    </Navigation>
+  </ShellLayout>;
 }
 
-createRoot(document.getElementById('root')!).render(<BrowserRouter><App /></BrowserRouter>);
+function Root() {
+  const [theme, setTheme] = useState('system');
+  return <AxisTheme preference={theme}><BrowserRouter><App onThemeChange={setTheme} /></BrowserRouter></AxisTheme>;
+}
+
+createRoot(document.getElementById('root')!).render(<Root />);
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   void navigator.serviceWorker.register('/sw.js').catch(() => {});
 }

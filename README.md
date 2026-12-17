@@ -52,3 +52,4 @@ Configure the signed Resend webhook for bounces and complaints on `/functions/v1
 - [Admin guide](docs/ADMIN.md)
 - [New Board handover guide](docs/HANDOVER.md)
 - [Brand compliance record](docs/BRAND.md)
+- [UI style guide](docs/UI_STYLE_GUIDE.md)

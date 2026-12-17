@@ -3,7 +3,7 @@ import { defineConfig } from 'vite';
 export default defineConfig({
   build: {
     rollupOptions: {
-      output: { manualChunks: { supabase: ['@supabase/supabase-js'] } },
+      output: { manualChunks: { supabase: ['@supabase/supabase-js'], ui: ['@radix-ui/themes'] } },
     },
   },
 });

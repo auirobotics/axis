@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { en } from './catalog.ts';
 import { safeLink } from './domain.ts';
+import { Alert, Button, EmptyState, PageHeader } from './components/ui/index.tsx';
 
 export function Logo() {
   return (
@@ -17,31 +18,26 @@ export function Page({ title, actions, children, intro }: {
   title: string; actions?: ReactNode; children: ReactNode; intro?: string;
 }) {
   return <>
-    <header className="page-heading">
-      <div><h1>{title}</h1>{intro && <p>{intro}</p>}</div>
-      {actions && <div className="actions">{actions}</div>}
-    </header>
+    <PageHeader title={title} intro={intro} actions={actions} />
     {children}
   </>;
 }
 
 export function Status({ error, retry }: { error?: string; retry?: () => void }) {
-  return <div className="notice" role={error ? 'alert' : 'status'}>
-    <p>{error || en.loading}</p>
-    {error && retry && <button onClick={retry}>{en.retry}</button>}
-  </div>;
+  return <Alert tone={error ? 'error' : 'loading'}
+    action={error && retry && <Button onClick={retry}>{en.retry}</Button>}>
+    {error || en.loading}
+  </Alert>;
 }
 
-export function Empty({ title, children }: { title: string; children?: ReactNode }) {
-  return <div className="empty"><p>{title}</p>{children}</div>;
-}
+export { EmptyState as Empty };
 
 export function Unavailable() {
   return <Page title={en.unavailable}><Link to="/">{en.home}</Link></Page>;
 }
 
 export function InlineError({ children }: { children?: ReactNode }) {
-  return children && <p className="error" role="alert">{children}</p>;
+  return children && <Alert tone="error">{children}</Alert>;
 }
 
 export function CopyLink() {
@@ -54,7 +50,7 @@ export function CopyLink() {
       setMessage('Copy this page address from your browser.');
     }
   }
-  return <><button type="button" onClick={() => void copy()}>Copy link</button>
+  return <><Button type="button" onClick={() => void copy()}>Copy link</Button>
     <span className="copy-status" aria-live="polite">{message}</span></>;
 }
 
