@@ -44,26 +44,31 @@ export function Dashboard() {
   const groups = taskGroups(info.cards);
   const next = groups.slice(0, 3).flatMap(group => group.entries).slice(0, 6);
   const active = info.projects.filter(project => project.status === 'Active');
-  return <Page title={en.home} intro={info.subject?.name} actions={<ButtonLink variant="primary" to="/me/tasks">Open My tasks</ButtonLink>}>
-    <section className="stats" aria-label="Work summary">
-      <Card styleType="metric" className="stat"><span className="figure">{info.cards.length}</span><p>Open assignments</p></Card>
-      <Card styleType="metric" className="stat"><span className={'figure ' + (groups[0].entries.length ? 'urgent' : '')}>{groups[0].entries.length}</span><p>Overdue</p></Card>
-      <Card styleType="metric" className="stat"><span className="figure">{active.length}</span><p>Active projects</p></Card>
-      <Card styleType="metric" className="stat"><span className="figure">{info.unread}</span><p>Unread notifications</p></Card>
-    </section>
-    <div className="split">
-      <Card as="section">
-        <h2>Due this week</h2>
+  return <Page title={en.home} intro={info.subject?.name} actions={<ButtonLink variant="primary" to="/me/tasks">My tasks</ButtonLink>}>
+    <div className="split dashboard">
+      <Card as="section" className="dashboard-tasks">
+        <h2>Due this week and overdue</h2>
         {next.length ? <ul className="unstyled">{next.map(entry => <TaskRow entry={entry} key={entry.id} />)}</ul>
           : <Empty title="Nothing due this week." />}
       </Card>
-      <Card as="section" className="surface">
-        <h2>Active projects</h2>
-        {active.length ? <ul className="unstyled">{active.map(project => <li key={project.id} className="row">
-          <Link to={'/projects/' + project.id} className="row-title" dir="auto">{project.name}</Link>
-        </li>)}</ul> : <Empty title="No active projects." />}
-        <p><Link to="/projects">Browse projects</Link></p>
-      </Card>
+      <div>
+        <Card as="section">
+          <h2>Work summary</h2>
+          <dl className="dashboard-metrics">
+            <div><dt>Open assignments</dt><dd>{info.cards.length}</dd></div>
+            <div><dt>Overdue</dt><dd>{groups[0].entries.length}</dd></div>
+            <div><dt>Active projects</dt><dd>{active.length}</dd></div>
+            <div><dt>Unread notifications</dt><dd>{info.unread}</dd></div>
+          </dl>
+        </Card>
+        <Card as="section" className="surface">
+          <h2>Active projects</h2>
+          {active.length ? <ul className="unstyled">{active.map(project => <li key={project.id} className="row">
+            <Link to={'/projects/' + project.id} className="row-title" dir="auto">{project.name}</Link>
+          </li>)}</ul> : <Empty title="No active projects." />}
+          <p><Link to="/projects">Browse projects</Link></p>
+        </Card>
+      </div>
     </div>
     {result.error && <Status error={result.error} retry={result.retry} />}
   </Page>;
@@ -232,11 +237,13 @@ export function Settings() {
   });
   const change = useMutation();
   const [confirmation, setConfirmation] = useState('');
+  const [preferencesNote, setPreferencesNote] = useState('');
   const [exportNote, setExportNote] = useState('');
   const info = result.value;
   if (!info) return <Page title={en.settings}><Status error={result.error} retry={result.retry} /></Page>;
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setConfirmation('');
     const form = new FormData(event.currentTarget);
     const gradYear = String(form.get('grad_year') || '').trim();
     void change.run(() => rpc('edit_profile', {
@@ -265,7 +272,7 @@ export function Settings() {
     <InlineError>{change.error}</InlineError>
     <div className="split">
       <Card as="section">
-        <h2>Profile</h2><p>{info.identity.email}</p>
+        <h2>Profile</h2><p className="settings-email">{info.identity.email}</p>
         <form className="form" onSubmit={save}>
           <FormField label="Name"><Input name="name" defaultValue={info.person.name} maxLength={120} required /></FormField>
           <div className="form-grid">
@@ -275,7 +282,7 @@ export function Settings() {
           <FormField label="Skills, separated by commas"><Input name="skills" defaultValue={info.profile.skills.join(', ')} maxLength={1200} /></FormField>
           <FormField checkbox label="Allow the Board to share my name and contribution on approved sponsor pages"><Checkbox name="consent" defaultChecked={info.profile.sponsor_consent} /></FormField>
           <Button variant="primary" loading={change.busy}>Save profile</Button>
-          <p role="status">{confirmation}</p>
+          <p className="form-status" role="status">{confirmation}</p>
         </form>
       </Card>
       <div>
@@ -283,16 +290,18 @@ export function Settings() {
           <h2>Preferences</h2>
           <form className="form" onSubmit={event => {
             event.preventDefault();
+            setPreferencesNote('');
             const form = new FormData(event.currentTarget);
             void change.run(() => data(api.from('preferences').update({
               theme: String(form.get('theme')), digest: form.has('digest'),
-            }).eq('person', actor.person)), () => setConfirmation('Preferences saved.'));
+            }).eq('person', actor.person)), () => setPreferencesNote('Preferences saved.'));
           }}>
             <FormField label="Theme"><Select name="theme" defaultValue={info.preference.theme}>
               <option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option>
             </Select></FormField>
             <FormField checkbox label="Daily email digest"><Checkbox name="digest" defaultChecked={info.preference.digest} /></FormField>
             <Button disabled={change.busy}>Save preferences</Button>
+            <p className="form-status" role="status">{preferencesNote}</p>
           </form>
         </Card>
         <Card as="section">

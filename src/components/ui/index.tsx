@@ -146,8 +146,8 @@ export function NavigationLink(props: ComponentProps<typeof NavLink>) {
   return <NavLink {...props} />;
 }
 
-export function Subnav({ children, ...props }: ComponentProps<'nav'>) {
-  return <Navigation className="ui-subnav" {...props}>{children}</Navigation>;
+export function Subnav({ children, className = '', ...props }: ComponentProps<'nav'>) {
+  return <Navigation className={'ui-subnav ' + className} {...props}>{children}</Navigation>;
 }
 
 export function MoreMenu({ children, icon, label }: { children: ReactNode; icon: ReactNode; label: string }) {
