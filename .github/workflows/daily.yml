@@ -1,0 +1,28 @@
+name: Axis health and digest
+on:
+  schedule:
+    - cron: '7 7,8,9 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: axis-health-digest
+  cancel-in-progress: false
+jobs:
+  jobs:
+    if: github.ref_name == github.event.repository.default_branch
+    timeout-minutes: 8
+    runs-on: ubuntu-latest
+    environment: operations
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check health and dispatch due digest
+        env:
+          AXIS_FUNCTION_URL: ${{ vars.AXIS_FUNCTION_URL }}
+          AXIS_JOB_SECRET: ${{ secrets.AXIS_JOB_SECRET }}
+        run: |
+          node scripts/call-job.mjs health
+          node scripts/call-job.mjs digest

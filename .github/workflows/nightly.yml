@@ -1,0 +1,41 @@
+name: Axis nightly backup
+on:
+  schedule:
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: axis-nightly-backup
+  cancel-in-progress: false
+jobs:
+  backup:
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: operations
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install restore tooling
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y age postgresql-client-17
+      - name: Encrypt and verify backup
+        env:
+          AXIS_DATABASE_URL: ${{ secrets.AXIS_DATABASE_URL }}
+          AXIS_DATABASE_CA: ${{ secrets.AXIS_DATABASE_CA }}
+          AXIS_R2_ENDPOINT: ${{ vars.AXIS_R2_ENDPOINT }}
+          AXIS_BACKUP_BUCKET: ${{ vars.AXIS_BACKUP_BUCKET }}
+          AXIS_BACKUP_ACCESS_KEY_ID: ${{ secrets.AXIS_BACKUP_ACCESS_KEY_ID }}
+          AXIS_BACKUP_SECRET_ACCESS_KEY: ${{ secrets.AXIS_BACKUP_SECRET_ACCESS_KEY }}
+          AXIS_BACKUP_AGE_RECIPIENT: ${{ vars.AXIS_BACKUP_AGE_RECIPIENT }}
+          AXIS_MEDIA_BACKUP_ENDPOINT: ${{ vars.AXIS_MEDIA_BACKUP_ENDPOINT }}
+          AXIS_MEDIA_BACKUP_BUCKET: ${{ vars.AXIS_MEDIA_BACKUP_BUCKET }}
+          AXIS_MEDIA_BACKUP_ACCESS_KEY_ID: ${{ secrets.AXIS_MEDIA_BACKUP_ACCESS_KEY_ID }}
+          AXIS_MEDIA_BACKUP_SECRET_ACCESS_KEY: ${{ secrets.AXIS_MEDIA_BACKUP_SECRET_ACCESS_KEY }}
+          AXIS_FUNCTION_URL: ${{ vars.AXIS_FUNCTION_URL }}
+          AXIS_JOB_SECRET: ${{ secrets.AXIS_JOB_SECRET }}
+        run: PATH="/usr/lib/postgresql/17/bin:$PATH" bash scripts/backup.sh

@@ -1,0 +1,70 @@
+project_id = "axis"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public"]
+extra_search_path = ["public", "extensions"]
+
+[db]
+port = 54322
+major_version = 17
+
+[db.seed]
+enabled = false
+sql_paths = ["./seed.sql"]
+
+[realtime]
+enabled = true
+
+[studio]
+enabled = true
+port = 54323
+
+[inbucket]
+enabled = true
+port = 54324
+
+[auth]
+enabled = true
+site_url = "http://localhost:5173"
+additional_redirect_urls = ["http://localhost:5173/auth/confirm"]
+jwt_expiry = 900
+enable_signup = false
+enable_anonymous_sign_ins = false
+
+[auth.email]
+enable_signup = false
+enable_confirmations = true
+secure_password_change = true
+max_frequency = "60s"
+otp_expiry = 900
+
+[auth.email.template.magic_link]
+subject = "Sign in to Axis"
+content_path = "./supabase/templates/magic-link.html"
+
+[functions.identity]
+verify_jwt = false
+
+[functions.jobs]
+verify_jwt = false
+
+[functions.mail-webhook]
+verify_jwt = false
+
+[functions.company-import]
+verify_jwt = false
+
+[functions.application]
+verify_jwt = false
+
+[functions.media]
+verify_jwt = false
+
+[functions.publication]
+verify_jwt = false
+
+[functions.report]
+verify_jwt = false
+static_files = ["./functions/report/assets/*"]

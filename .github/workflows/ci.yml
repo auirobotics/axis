@@ -1,0 +1,29 @@
+name: Axis CI
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npm run build
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - run: deno check --frozen --node-modules-dir=none supabase/functions/*/index.ts
+      - name: Run isolated database policy suite
+        run: |
+          for directory in /usr/lib/postgresql/*/bin; do
+            if test -x "$directory/initdb"; then printf '%s\n' "$directory" >> "$GITHUB_PATH"; break; fi
+          done
+      - run: npm run test:db
