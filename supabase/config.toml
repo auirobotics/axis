@@ -34,7 +34,8 @@ enable_signup = false
 enable_anonymous_sign_ins = false
 
 [auth.email]
-enable_signup = false
+# Must stay true: false disables email login entirely. Sign-ups stay blocked by [auth] enable_signup.
+enable_signup = true
 enable_confirmations = true
 secure_password_change = true
 max_frequency = "60s"
