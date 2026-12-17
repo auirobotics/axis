@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { CopyLink, Empty, InlineError, Markdown, Page, Status, Unavailable } from './components.tsx';
 import { api, data, rpc, useInvalidation, useMutation, useResource, useWorkspace } from './data.ts';
@@ -49,6 +49,13 @@ export function Projects({ create }: { create?: boolean }) {
   const search = query.get('search') || '';
   const status = query.get('status') || '';
   const archive = query.get('archived') === 'true';
+  const hasFilters = Boolean(search || status || archive);
+  function setProjectFilter(name: string, value: string) {
+    const next = new URLSearchParams(query);
+    if (value) next.set(name, value);
+    else next.delete(name);
+    setQuery(next, { replace: name === 'search', preventScrollReset: true });
+  }
   if (!result.value) return <Page title={create ? 'New project' : 'Projects'}><Status error={result.error} retry={result.retry} /></Page>;
   if (create) return <Page title="New project" actions={<Link to="/projects">Back to projects</Link>}>
     <InlineError>{change.error}</InlineError>
@@ -76,22 +83,26 @@ export function Projects({ create }: { create?: boolean }) {
   return <Page title="Projects" actions={actor.board && <ButtonLink variant="primary" to="/projects/new">New project</ButtonLink>}>
     <div className="filters">
       <FormField label="Search"><Input type="search" value={search} onChange={event =>
-        setQuery({ status, search: event.target.value, archived: String(archive) })} /></FormField>
+        setProjectFilter('search', event.target.value)} /></FormField>
       <FormField label="Status"><Select value={status} onChange={event =>
-        setQuery({ status: event.target.value, search, archived: String(archive) })}>
+        setProjectFilter('status', event.target.value)}>
         <option value="">All statuses</option>{statuses.map(name => <option key={name}>{name}</option>)}
       </Select></FormField>
       <FormField checkbox label="Archived"><Checkbox checked={archive} onChange={event =>
-        setQuery({ status, search, archived: String(event.target.checked) })} /></FormField>
-      <Button onClick={() => setQuery({})}>Clear filters</Button>
+        setProjectFilter('archived', event.target.checked ? 'true' : '')} /></FormField>
+      {hasFilters && matching.length > 0 && <Button onClick={() => setQuery({})}>Clear filters</Button>}
     </div>
-    {matching.length ? <div className="project-grid">{matching.map(project => <UICard as="article" styleType="tile" className="project-card" key={project.id}>
-      <Badge>{project.status}</Badge>
-      <h2><Link to={'/projects/' + project.id} dir="auto">{project.name}</Link></h2>
+    <p className="results-count" role="status">{matching.length} {matching.length === 1 ? 'project' : 'projects'}</p>
+    {matching.length ? <div className="project-grid">{matching.map(project => <UICard as="article" styleType="tile" className="project-card directory-project" key={project.id}>
+      <div className="project-card-heading">
+        <h2><Link to={'/projects/' + project.id} dir="auto">{project.name}</Link></h2><Badge>{project.status}</Badge>
+      </div>
       {result.value!.people.find(person => person.id === project.lead) && <p>
         Lead · {result.value!.people.find(person => person.id === project.lead)?.name}</p>}
       {projectProgress(result.value!.milestones.filter(item => item.project === project.id))}
-    </UICard>)}</div> : <Empty title="No projects match these filters." />}
+    </UICard>)}</div> : <Empty title={hasFilters ? 'No projects match these filters.' : 'No projects yet.'}>
+      {hasFilters && <Button onClick={() => setQuery({})}>Clear filters</Button>}
+    </Empty>}
   </Page>;
 }
 
@@ -299,10 +310,15 @@ function moveTask(card: Card, lane: string, before: string | null) {
   return rpc('move_task', { task_id: card.id, column_id: lane, before_id: before, expected: card.version });
 }
 
+// Restore the originating board entry after returning from a card in this tab.
+let boardPosition: { key: string; card: string; left: number; top: number } | undefined;
+
 export function Board({ club, list }: { club?: boolean; list?: boolean }) {
   const { boardId } = useParams();
   const { actor } = useWorkspace();
   const [filters, setFilters] = useSearchParams();
+  const { key, search } = useLocation();
+  const boardRegion = useRef<HTMLDivElement>(null);
   const [moving, setMoving] = useState<Card>();
   const movedCard = useRef<{ id: string; lane: string }>(null);
   const [announcement, setAnnouncement] = useState('');
@@ -315,8 +331,17 @@ export function Board({ club, list }: { club?: boolean; list?: boolean }) {
     return board ? boardData(board, actor) : null;
   });
   const info = result.value;
+  const boardKey = info?.board.id;
   useInvalidation(info ? 'axis:board:' + info.board.id : undefined);
   useEffect(() => { if (actor.member) void rpc('record_work_view').catch(() => {}); }, [actor.member, boardId]);
+  useLayoutEffect(() => {
+    if (!boardKey || boardPosition?.key !== key) return;
+    const { left, top, card } = boardPosition;
+    boardPosition = undefined;
+    if (boardRegion.current) boardRegion.current.scrollLeft = left;
+    window.scrollTo({ top });
+    document.getElementById('board-card-' + card)?.focus({ preventScroll: true });
+  }, [boardKey, key]);
   useEffect(() => {
     const card = movedCard.current;
     if (moving || !card || !info?.cards.some(item => item.id === card.id && item.lane === card.lane)) return;
@@ -326,6 +351,17 @@ export function Board({ club, list }: { club?: boolean; list?: boolean }) {
   if (info === null) return <Unavailable />;
   if (!info) return <Page title={club ? 'Club' : 'Board'}><Status error={result.error} retry={result.retry} /></Page>;
   const { board, project, lanes, cards, labels, assignments, links, members, write, manage } = info;
+  const isClub = board.kind === 'club' && actor.board;
+  const boardFilters = [
+    { key: 'assignee', name: 'Assignee', all: 'Everyone', options: [
+      { value: 'unassigned', text: 'Unassigned' }, ...members.map(person => ({ value: person.id, text: person.name })),
+    ] },
+    { key: 'label', name: 'Label', all: 'All labels', options: labels.map(label => ({ value: label.id, text: label.name })) },
+    { key: 'priority', name: 'Priority', all: 'All priorities', options: priorities.map(priority => ({ value: priority, text: priority })) },
+    { key: 'due', name: 'Due', all: 'All dates', options: [{ value: 'overdue', text: 'Overdue' }, { value: 'undated', text: 'No date' }] },
+  ];
+  const activeFilters = boardFilters.filter(field => filters.get(field.key));
+  const today = localDay();
   const visible = cards.filter(card => {
     const person = filters.get('assignee');
     const label = filters.get('label');
@@ -335,10 +371,9 @@ export function Board({ club, list }: { club?: boolean; list?: boolean }) {
       && (!person || (person === 'unassigned' ? !assignments.some(item => item.task === card.id)
         : assignments.some(item => item.task === card.id && item.person === person)))
       && (!label || links.some(row => row.task === card.id && row.label === label))
-      && (!due || (due === 'undated' ? !card.due : Boolean(card.due && card.due < localDay() && !card.completed)));
+      && (!due || (due === 'undated' ? !card.due : Boolean(card.due && card.due < today && !card.completed)));
   });
   const base = '/boards/' + board.id;
-  const taskList = list ? visible : [];
   function announceMove(card: Card, lane: string) {
     setAnnouncement('Moved ' + card.title + ' to ' + lanes.find(item => item.id === lane)?.name + '.');
   }
@@ -349,6 +384,11 @@ export function Board({ club, list }: { club?: boolean; list?: boolean }) {
     const next = new URLSearchParams(filters);
     if (value) next.set(name, value);
     else next.delete(name);
+    setFilters(next);
+  }
+  function clearFilters() {
+    const next = new URLSearchParams(filters);
+    for (const field of boardFilters) next.delete(field.key);
     setFilters(next);
   }
   function renderCard(card: Card) {
@@ -367,61 +407,80 @@ export function Board({ club, list }: { club?: boolean; list?: boolean }) {
       if (source && source.id !== card.id) move(source, card.lane, card.id);
       setDrag(undefined);
     }}>
-      <Link to={'/tasks/' + card.id} dir="auto">{card.title}</Link>
-      <div className="actions">
+      <Link id={'board-card-' + card.id} to={'/tasks/' + card.id} state={{ fromBoard: true }} dir="auto" onClick={event => {
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        boardPosition = { key, card: card.id, left: boardRegion.current?.scrollLeft ?? 0, top: window.scrollY };
+      }}>{card.title}</Link>
+      <div className="actions card-status">
         <Badge urgent={card.priority === 'Urgent'}>{card.priority}</Badge>
+        {card.due && card.due < today && !card.completed && <Badge urgent>Overdue</Badge>}
         {card.due && <span>{dayLabel(card.due)}</span>}
+        {card.blocked && <Badge>Blocked</Badge>}
+        {list && <Badge>{lanes.find(lane => lane.id === card.lane)?.name || 'Unknown column'}</Badge>}
       </div>
-      {card.blocked && <p>Blocked</p>}
-      <p>{assignees.length ? assignees.join(', ') : 'Unassigned'}</p>
-      {write && <Button id={'move-' + card.id} type="button" aria-haspopup="dialog"
-        onClick={() => setMoving(card)}>Move<span className="visually-hidden"> {card.title}</span></Button>}
+      <div className="card-footer">
+        <p>{assignees.length ? assignees.join(', ') : 'Unassigned'}</p>
+        {write && <Button id={'move-' + card.id} type="button" variant="quiet" aria-haspopup="dialog"
+          onClick={() => setMoving(card)}>Move<span className="visually-hidden"> {card.title}</span></Button>}
+      </div>
     </UICard>;
   }
-  return <Page title={club ? 'Club' : project?.name || 'Board'} actions={<>
+  return <Page title={isClub ? 'Club board' : project?.name || 'Board'} actions={<>
     {project && <Link to={'/projects/' + project.id}>Project overview</Link>}<CopyLink />
   </>}>
-    {club && <Subnav aria-label="Club sections">
-      <NavigationLink to="/club" end>Operations board</NavigationLink><NavigationLink to="/club/admin/people">Administration</NavigationLink>
-      <NavigationLink to="/club/events">Events</NavigationLink><NavigationLink to="/club/meetings">Meetings</NavigationLink>
-      <NavigationLink to="/club/recruitment">Recruitment</NavigationLink><NavigationLink to="/club/sponsors">Sponsors</NavigationLink>
-      <NavigationLink to="/club/inventory">Inventory</NavigationLink><NavigationLink to="/club/finance">Finance</NavigationLink>
-      <NavigationLink to="/club/publications">Publications</NavigationLink><NavigationLink to="/club/reports">Reports</NavigationLink>
-      <NavigationLink to="/club/admin/health">Health</NavigationLink>
-    </Subnav>}
-    <Subnav aria-label="Board layout">
-      <NavigationLink end to={(club ? '/club' : base) + (filters.size ? '?' + filters : '')}>Board</NavigationLink>
-      <NavigationLink to={base + '/list' + (filters.size ? '?' + filters : '')}>List</NavigationLink>
-    </Subnav>
-    <div className="filters">
-      <FormField label="Assignee"><Select value={filters.get('assignee') || ''} onChange={event => filter('assignee', event.target.value)}>
-        <option value="">Everyone</option><option value="unassigned">Unassigned</option>
-        {members.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}
-      </Select></FormField>
-      <FormField label="Label"><Select value={filters.get('label') || ''} onChange={event => filter('label', event.target.value)}>
-        <option value="">All labels</option>{labels.map(label => <option key={label.id} value={label.id}>{label.name}</option>)}
-      </Select></FormField>
-      <FormField label="Priority"><Select value={filters.get('priority') || ''} onChange={event => filter('priority', event.target.value)}>
-        <option value="">All priorities</option>{priorities.map(priority => <option key={priority}>{priority}</option>)}
-      </Select></FormField>
-      <FormField label="Due"><Select value={filters.get('due') || ''} onChange={event => filter('due', event.target.value)}>
-        <option value="">All dates</option><option value="overdue">Overdue</option><option value="undated">No date</option>
-      </Select></FormField>
-      <Button onClick={() => setFilters({})}>Clear filters</Button>
+    <div className="board-toolbar">
+      <Subnav className="board-views" aria-label="Board layout">
+        <Link to={(isClub ? '/club' : base) + search} aria-current={!list ? 'page' : undefined}>Board</Link>
+        <Link to={(isClub ? '/club' : base) + '/list' + search} aria-current={list ? 'page' : undefined}>List</Link>
+      </Subnav>
+      {isClub && <Disclosure className="club-sections" title="Club sections">
+        <Subnav aria-label="Club sections">
+          <NavigationLink to="/club/admin/people">Administration</NavigationLink>
+          <NavigationLink to="/club/events">Events</NavigationLink><NavigationLink to="/club/meetings">Meetings</NavigationLink>
+          <NavigationLink to="/club/recruitment">Recruitment</NavigationLink><NavigationLink to="/club/sponsors">Sponsors</NavigationLink>
+          <NavigationLink to="/club/inventory">Inventory</NavigationLink><NavigationLink to="/club/finance">Finance</NavigationLink>
+          <NavigationLink to="/club/publications">Publications</NavigationLink><NavigationLink to="/club/reports">Reports</NavigationLink>
+          <NavigationLink to="/club/admin/health">Health</NavigationLink>
+        </Subnav>
+      </Disclosure>}
     </div>
+    <Disclosure className="board-filters" title={activeFilters.length ? `Filters (${activeFilters.length} active)` : 'Filters'}>
+      <div className="board-filter-fields">
+        {boardFilters.map(({ key: name, name: label, all, options }) => <FormField key={name} label={label}>
+          <Select value={filters.get(name) || ''} onChange={event => filter(name, event.target.value)}>
+            <option value="">{all}</option>{options.map(option => <option key={option.value} value={option.value}>{option.text}</option>)}
+          </Select>
+        </FormField>)}
+      </div>
+    </Disclosure>
+    {activeFilters.length > 0 && <div className="active-filters">
+      {activeFilters.map(field => <Badge key={field.key}>
+        {field.name}: {field.options.find(option => option.value === filters.get(field.key))?.text ?? 'Unavailable'}
+      </Badge>)}
+      <Button variant="quiet" onClick={clearFilters}>Clear filters</Button>
+    </div>}
     <InlineError>{change.error || result.error}</InlineError>
     <div className="visually-hidden" role="status">{announcement}</div>
-    {moving && <MoveCard key={moving.id} card={moving} lanes={lanes} cards={cards}
+    {moving && <MoveCard key={moving.id} card={cards.find(card => card.id === moving.id) ?? moving}
+      lanes={lanes} cards={cards} retryBoard={result.retry}
       onMoved={lane => {
         movedCard.current = { id: moving.id, lane };
         announceMove(moving, lane);
         setMoving(undefined);
       }}
       close={() => setMoving(undefined)} />}
-    {list ? taskList.length ? <ul className="unstyled">{taskList.map(renderCard)}</ul>
-      : <Empty title="No cards match these filters." />
-      : <div className="board" role="region" aria-label="Kanban columns" tabIndex={0}>
-        {lanes.map(lane => <UICard as="section" styleType="inset" className="lane" key={lane.id} aria-label={lane.name}
+    <div className="board-meta">
+      <p className="results-count" role="status">{visible.length} {visible.length === 1 ? 'card' : 'cards'}{activeFilters.length ? ` of ${cards.length}` : ''}</p>
+      {!list && lanes.length > 1 && <p className={lanes.length > 4 ? 'board-scroll-hint is-wide' : 'board-scroll-hint'}>Scroll for more columns <span aria-hidden="true">→</span></p>}
+    </div>
+    {activeFilters.length > 0 && !visible.length ? <Empty title="No cards match these filters." />
+      : list ? visible.length ? <ul className="unstyled board-list">{visible.map(renderCard)}</ul>
+        : <Empty title="No cards yet." />
+      : <div ref={boardRegion} className="board" role="region" aria-label="Kanban columns" tabIndex={0}>
+        {lanes.map(lane => {
+          const laneCards = visible.filter(card => card.lane === lane.id);
+          const total = activeFilters.length ? cards.filter(card => card.lane === lane.id).length : laneCards.length;
+          return <UICard as="section" styleType="inset" className="lane" key={lane.id} aria-label={lane.name}
           onDragOver={event => { if (write && drag) event.preventDefault(); }}
           onDrop={event => {
             if (!write || !drag) return;
@@ -431,11 +490,13 @@ export function Board({ club, list }: { club?: boolean; list?: boolean }) {
             setDrag(undefined);
           }}>
           <div className="lane-head"><h2>{lane.name}</h2>
-            <span aria-label={lane.limit_count ? 'Cards and WIP limit' : 'Cards'}>
-              {cards.filter(card => card.lane === lane.id).length}{lane.limit_count ? ' / ' + lane.limit_count : ''}
-            </span></div>
-          <ul className="unstyled">{visible.filter(card => card.lane === lane.id).map(renderCard)}</ul>
-        </UICard>)}
+            <Badge>{activeFilters.length ? `${laneCards.length} of ${total}` : `${total}`}
+              {lane.limit_count ? ` · Limit ${lane.limit_count}` : ''}</Badge>
+          </div>
+          {laneCards.length ? <ul className="unstyled">{laneCards.map(renderCard)}</ul>
+            : <p className="lane-empty">{activeFilters.length ? 'No matching cards' : 'No cards'}</p>}
+        </UICard>;
+        })}
       </div>}
     {write && <Disclosure title="Add card"><CardForm lanes={lanes} busy={change.busy}
       save={fields => void change.run(() => saveCard(board.id, null, fields), id => navigate('/tasks/' + id))} /></Disclosure>}
@@ -450,8 +511,8 @@ export function Board({ club, list }: { club?: boolean; list?: boolean }) {
   </Page>;
 }
 
-function MoveCard({ card, lanes, cards, onMoved, close }: {
-  card: Card; lanes: Lane[]; cards: Card[]; onMoved: (lane: string) => void; close: () => void;
+function MoveCard({ card, lanes, cards, onMoved, close, retryBoard }: {
+  card: Card; lanes: Lane[]; cards: Card[]; onMoved: (lane: string) => void; close: () => void; retryBoard: () => void;
 }) {
   const [lane, setLane] = useState(card.lane);
   const change = useMutation();
@@ -464,13 +525,21 @@ function MoveCard({ card, lanes, cards, onMoved, close }: {
       <Dialog.Description>{card.title}</Dialog.Description>
       <form className="form" onSubmit={event => {
         event.preventDefault();
+        if (change.busy) return;
         const before = String(new FormData(event.currentTarget).get('before') || '');
-        void change.run(() => moveTask(card, lane, before || null), () => onMoved(lane));
+        void change.run(async () => {
+          try {
+            await moveTask(card, lane, before || null);
+          } catch (error) {
+            retryBoard();
+            throw error;
+          }
+        }, () => onMoved(lane));
       }}>
-        <FormField label="Column"><Select value={lane} onChange={event => setLane(event.target.value)}>
+        <FormField label="Column"><Select value={lane} disabled={change.busy} onChange={event => setLane(event.target.value)}>
           {lanes.map(column => <option key={column.id} value={column.id}>{column.name}</option>)}
         </Select></FormField>
-        <FormField label="Position"><Select name="before" key={lane}>
+        <FormField label="Position"><Select name="before" key={lane} disabled={change.busy}>
           <option value="">End of column</option>
           {cards.filter(other => other.lane === lane && other.id !== card.id).map(other =>
             <option key={other.id} value={other.id}>Before {other.title}</option>)}
@@ -519,6 +588,7 @@ export function Task() {
   const { taskId } = useParams();
   const { actor } = useWorkspace();
   const navigate = useNavigate();
+  const fromBoard = useLocation().state?.fromBoard === true;
   const change = useMutation();
   const result = useResource('task:' + taskId, async () => {
     const card = await data<Card | null>(api.from('tasks').select('*').eq('id', taskId!).maybeSingle());
@@ -553,14 +623,22 @@ export function Task() {
     const fields = new FormData(form);
     void change.run(() => submit(fields), () => form.reset());
   }
-  const titleInfo = [lanes.find(lane => lane.id === card.lane)?.name, card.priority, card.due ? dayLabel(card.due) : 'No date'].filter(Boolean).join(' · ');
-  return <Page title={card.title} intro={titleInfo} actions={<>
-    <Link to={'/boards/' + card.board}>Open board</Link>
+  const laneName = lanes.find(lane => lane.id === card.lane)?.name;
+  const overdue = Boolean(card.due && card.due < localDay() && !card.completed);
+  return <Page title={card.title} actions={<>
+    {fromBoard ? <Button variant="quiet" onClick={() => navigate(-1)}>Back to board</Button>
+      : <ButtonLink variant="quiet" to={parent.board.kind === 'club' && actor.board ? '/club' : '/boards/' + card.board}>Open board</ButtonLink>}
     {write && target && <Button variant="primary" loading={change.busy} onClick={() =>
       void change.run(() => rpc('move_task', { task_id: card.id, column_id: target.id, before_id: null, expected: card.version }))}>
       {card.completed ? 'Reopen' : 'Complete'}
     </Button>}<CopyLink />
   </>}>
+    <div className="task-meta" aria-label="Task status">
+      {laneName && <Badge>{laneName}</Badge>}
+      <Badge urgent={card.priority === 'Urgent'}>{card.priority}</Badge>
+      {overdue && <Badge urgent>Overdue</Badge>}
+      <span>{card.due ? `Due ${dayLabel(card.due)}` : 'No due date'}</span>
+    </div>
     <InlineError>{change.error || result.error}</InlineError>
     <div className="split">
       <div>

@@ -28,8 +28,10 @@ function SignIn({ confirm, authenticated }: { confirm?: boolean; authenticated: 
   const navigate = useNavigate();
   async function request(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy) return;
     setBusy(true);
     setError('');
+    setMessage('');
     const email = String(new FormData(event.currentTarget).get('email') || '');
     try {
       if (!configured) throw new Error();
@@ -78,9 +80,10 @@ function SignIn({ confirm, authenticated }: { confirm?: boolean; authenticated: 
           {!confirmationToken && !error && <p>This link is unavailable.</p>}
           <p><Link to="/sign-in">Request a fresh link</Link></p>
         </> : <form onSubmit={request} className="form">
+          <p className="sign-in-help">We’ll email you a link to sign in.</p>
           <FormField label="Invited email address"><Input name="email" type="email" autoComplete="email" required maxLength={254} /></FormField>
           <Button variant="primary" loading={busy}>{busy ? 'Requesting…' : 'Send sign-in link'}</Button>
-          <p role="status">{message}</p>
+          <p className="form-status" role="status">{message}</p>
         </form>}
         <InlineError>{error}</InlineError>
       </Card>
@@ -244,6 +247,7 @@ function Shell({ actor, signOut, onThemeChange }: {
         <Route path="/boards/:boardId/list" element={<Board list />} />
         <Route path="/tasks/:taskId" element={<Task />} />
         <Route path="/club" element={requireBoard(<Board club />)} />
+        <Route path="/club/list" element={requireBoard(<Board club list />)} />
         <Route path="/calendar" element={<Calendar />} />
         <Route path="/me/meetings" element={<Meetings />} />
         <Route path="/meetings/:meetingId" element={<Meetings />} />

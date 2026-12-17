@@ -274,6 +274,7 @@ export function Finance() {
     && (!from || item.spent >= from) && (!through || item.spent <= through));
   const budgets = totals.filter(item => (!project || item.project === project) && (!source || item.source === source)
     && (!from || item.ends >= from) && (!through || item.starts <= through));
+  const hasFilters = Boolean(project || source || from || through);
   return <Page title="Finance" actions={<ButtonLink variant="primary" to="/club/requests">Purchase queue</ButtonLink>}>
     <InlineError>{change.error}</InlineError>
     <div className="filters">
@@ -283,31 +284,37 @@ export function Finance() {
         {sources.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</Select></FormField>
       <FormField label="From"><Input type="date" value={from} onChange={event => setFrom(event.target.value)} /></FormField>
       <FormField label="Through"><Input type="date" value={through} onChange={event => setThrough(event.target.value)} /></FormField>
+      {hasFilters && <Button onClick={() => { setProject(''); setSource(''); setFrom(''); setThrough(''); }}>Clear filters</Button>}
     </div>
-    <Card as="section"><h2>Allocations</h2>
-      {budgets.length ? <Table.Root caption="Allocations by project and funding source">
+    <Card as="section" className="finance-allocations"><h2>Allocations</h2>
+      {budgets.length ? <>
+        <p className="finance-scroll-hint">Scroll to compare amounts <span aria-hidden="true">→</span></p>
+        <Table.Root caption="Allocations by project and funding source">
         <Table.Header><Table.Row>
-          <Table.ColumnHeaderCell>Project</Table.ColumnHeaderCell>
-          <Table.ColumnHeaderCell>Source</Table.ColumnHeaderCell>
+          <Table.ColumnHeaderCell>Project and source</Table.ColumnHeaderCell>
           <Table.ColumnHeaderCell>Allocated</Table.ColumnHeaderCell>
           <Table.ColumnHeaderCell>Committed</Table.ColumnHeaderCell>
           <Table.ColumnHeaderCell>Spent</Table.ColumnHeaderCell>
           <Table.ColumnHeaderCell>Available</Table.ColumnHeaderCell>
         </Table.Row></Table.Header>
         <Table.Body>{budgets.map(item => <Table.Row key={item.id}>
-          <Table.RowHeaderCell>{projects.find(row => row.id === item.project)?.name ?? '—'}</Table.RowHeaderCell>
-          <Table.Cell>{sources.find(row => row.id === item.source)?.label ?? '—'}</Table.Cell>
+          <Table.RowHeaderCell>
+            <span className="allocation-project">{projects.find(row => row.id === item.project)?.name ?? 'Unknown project'}</span>
+            <span className="allocation-source">{sources.find(row => row.id === item.source)?.label ?? 'Unknown source'}</span>
+          </Table.RowHeaderCell>
           <Table.Cell>{mad(item.allocated)}</Table.Cell>
           <Table.Cell>{mad(item.committed)}</Table.Cell>
           <Table.Cell>{mad(item.spent)}</Table.Cell>
           <Table.Cell>{mad(item.available)}</Table.Cell>
         </Table.Row>)}</Table.Body>
-      </Table.Root> : <Empty title="No allocations match these filters." />}
+        </Table.Root>
+      </> : <Empty title={hasFilters ? 'No allocations match these filters.' : 'No allocations yet.'} />}
     </Card>
-    <Card as="section"><h2>Expenses</h2><p>Net total {mad(filtered.reduce((sum, item) => sum + item.amount, 0))}</p>
-      <ul className="unstyled">{filtered.map(item => <li className="row" key={item.id}>
+    <Card as="section"><h2>Expenses</h2>
+      {filtered.length ? <><p>Net total <strong>{mad(filtered.reduce((sum, item) => sum + item.amount, 0))}</strong></p>
+        <ul className="unstyled">{filtered.map(item => <li className="row" key={item.id}>
         <Link to={'/club/finance/' + item.id}>{item.description}</Link><span>{dayLabel(item.spent)} · {mad(item.amount)}</span>
-      </li>)}</ul>
+        </li>)}</ul></> : <Empty title={hasFilters ? 'No expenses match these filters.' : 'No expenses recorded.'} />}
     </Card>
     <div className="split">
       <Card as="form" className="form" onSubmit={event => {
