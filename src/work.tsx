@@ -1,11 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { CopyLink, Empty, InlineError, Markdown, Page, Status, Unavailable } from './components.tsx';
 import { api, data, rpc, useInvalidation, useMutation, useResource, useWorkspace } from './data.ts';
 import { PrivateImage, uploadImage } from './media.tsx';
 import { HelperTask } from './operations.tsx';
 import { dayLabel, localDay, priorities, type Priority } from './domain.ts';
-import { Alert, Badge, Button, ButtonLink, Checkbox, Dialog, Disclosure, FileInput, FormField, Input, NavigationLink, Progress, Select, Subnav, Textarea, Card as UICard } from './components/ui/index.tsx';
+import { Alert, Badge, Button, ButtonLink, Checkbox, Dialog, Disclosure, FileInput, FormField, Input, MultiSelect, NavigationLink, Progress, Select, SelectOption, Subnav, Textarea, Card as UICard } from './components/ui/index.tsx';
 
 type Person = { id: string; name: string };
 type ProjectRow = { id: string; name: string; slug: string; status: string; description: string;
@@ -69,9 +69,9 @@ export function Projects({ create }: { create?: boolean }) {
     }}>
       <FormField label="Project name"><Input name="name" required maxLength={140} /></FormField>
       <FormField label="Slug"><Input name="slug" required maxLength={90} pattern="[a-z0-9]+(-[a-z0-9]+)*" /></FormField>
-      <FormField label="Status"><Select name="status">{statuses.map(entry => <option key={entry}>{entry}</option>)}</Select></FormField>
-      <FormField label="Lead"><Select name="lead" required><option value="">Select an active member</option>
-        {result.value.people.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}
+      <FormField label="Status"><Select name="status">{statuses.map(entry => <SelectOption value={entry} key={entry}>{entry}</SelectOption>)}</Select></FormField>
+      <FormField label="Lead"><Select name="lead" required><SelectOption value="">Select an active member</SelectOption>
+        {result.value.people.map(person => <SelectOption key={person.id} value={person.id}>{person.name}</SelectOption>)}
       </Select></FormField>
       <FormField label="Description"><Textarea name="description" maxLength={12000} /></FormField>
       <Button variant="primary" loading={change.busy}>Create project</Button>
@@ -84,12 +84,10 @@ export function Projects({ create }: { create?: boolean }) {
     <div className="filters">
       <FormField label="Search"><Input type="search" value={search} onChange={event =>
         setProjectFilter('search', event.target.value)} /></FormField>
-      <FormField label="Status"><Select value={status} onChange={event =>
-        setProjectFilter('status', event.target.value)}>
-        <option value="">All statuses</option>{statuses.map(name => <option key={name}>{name}</option>)}
+      <FormField label="Status"><Select value={status} onValueChange={value => setProjectFilter('status', value)}>
+        <SelectOption value="">All statuses</SelectOption>{statuses.map(name => <SelectOption value={name} key={name}>{name}</SelectOption>)}
       </Select></FormField>
-      <FormField checkbox label="Archived"><Checkbox checked={archive} onChange={event =>
-        setProjectFilter('archived', event.target.checked ? 'true' : '')} /></FormField>
+      <FormField checkbox label="Archived"><Checkbox checked={archive} onCheckedChange={checked => setProjectFilter('archived', checked ? 'true' : '')} /></FormField>
       {hasFilters && matching.length > 0 && <Button onClick={() => setQuery({})}>Clear filters</Button>}
     </div>
     <p className="results-count" role="status">{matching.length} {matching.length === 1 ? 'project' : 'projects'}</p>
@@ -192,7 +190,7 @@ export function Project() {
       }}>
         <h2>Add resource</h2><FormField label="Name"><Input name="title" required maxLength={140} /></FormField>
         <FormField label="HTTPS address"><Input type="url" name="href" required maxLength={2048} /></FormField>
-        <FormField label="Type"><Select name="kind">{['GitHub','CAD','OneDrive','Drive','other'].map(kind => <option key={kind}>{kind}</option>)}</Select></FormField>
+        <FormField label="Type"><Select name="kind">{['GitHub','CAD','OneDrive','Drive','other'].map(kind => <SelectOption value={kind} key={kind}>{kind}</SelectOption>)}</Select></FormField>
         <Button disabled={change.busy}>Add resource</Button>
       </UICard>}
     </>}
@@ -211,9 +209,9 @@ export function Project() {
         void change.run(() => rpc('set_project_member', { project_id: project.id, member_id: fields.get('person'), active: true }),
           () => form.reset());
       }}>
-        <FormField label="Member"><Select name="person" required><option value="">Select a person</option>
+        <FormField label="Member"><Select name="person" required><SelectOption value="">Select a person</SelectOption>
           {candidates.filter(person => !members.some(member => member.id === person.id)).map(person =>
-            <option key={person.id} value={person.id}>{person.name}</option>)}
+            <SelectOption key={person.id} value={person.id}>{person.name}</SelectOption>)}
         </Select></FormField><Button disabled={change.busy}>Add member</Button>
       </UICard>}
     </>}
@@ -229,7 +227,7 @@ export function Project() {
           <h2>Project details</h2>
           <FormField label="Name"><Input name="name" defaultValue={project.name} required maxLength={140} /></FormField>
           <FormField label="Slug"><Input name="slug" defaultValue={project.slug} required maxLength={90} pattern="[a-z0-9]+(-[a-z0-9]+)*" /></FormField>
-          <FormField label="Status"><Select name="status" defaultValue={project.status}>{statuses.map(status => <option key={status}>{status}</option>)}</Select></FormField>
+          <FormField label="Status"><Select name="status" defaultValue={project.status}>{statuses.map(status => <SelectOption value={status} key={status}>{status}</SelectOption>)}</Select></FormField>
           <FormField label="Description"><Textarea name="description" defaultValue={project.description} maxLength={12000} /></FormField>
           <Button variant="primary" loading={change.busy}>Save details</Button>
         </UICard>}
@@ -254,7 +252,7 @@ export function Project() {
         }}>
           <h2>Leadership and archive</h2>
           <FormField label="Lead"><Select name="lead" defaultValue={project.lead}>
-            {candidates.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}
+            {candidates.map(person => <SelectOption key={person.id} value={person.id}>{person.name}</SelectOption>)}
           </Select></FormField>
           <FormField checkbox label="Archive project"><Checkbox name="archive" defaultChecked={Boolean(project.archived_at)} /></FormField>
           <Button disabled={change.busy}>Save changes</Button>
@@ -323,7 +321,6 @@ export function Board({ club, list }: { club?: boolean; list?: boolean }) {
   const movedCard = useRef<{ id: string; lane: string }>(null);
   const [announcement, setAnnouncement] = useState('');
   const [drag, setDrag] = useState<string>();
-  const navigate = useNavigate();
   const change = useMutation();
   const result = useResource('board:' + (club ? 'club' : boardId), async () => {
     const request = api.from('boards').select('id,kind,project');
@@ -426,7 +423,9 @@ export function Board({ club, list }: { club?: boolean; list?: boolean }) {
     </UICard>;
   }
   return <Page title={isClub ? 'Club board' : project?.name || 'Board'} actions={<>
-    {project && <Link to={'/projects/' + project.id}>Project overview</Link>}<CopyLink />
+    {project && <Link to={'/projects/' + project.id}>Project overview</Link>}
+    {write && <AddCard boardId={board.id} lanes={lanes} />}
+    <CopyLink />
   </>}>
     <div className="board-toolbar">
       <Subnav className="board-views" aria-label="Board layout">
@@ -447,8 +446,8 @@ export function Board({ club, list }: { club?: boolean; list?: boolean }) {
     <Disclosure className="board-filters" title={activeFilters.length ? `Filters (${activeFilters.length} active)` : 'Filters'}>
       <div className="board-filter-fields">
         {boardFilters.map(({ key: name, name: label, all, options }) => <FormField key={name} label={label}>
-          <Select value={filters.get(name) || ''} onChange={event => filter(name, event.target.value)}>
-            <option value="">{all}</option>{options.map(option => <option key={option.value} value={option.value}>{option.text}</option>)}
+          <Select value={filters.get(name) || ''} onValueChange={value => filter(name, value)}>
+            <SelectOption value="">{all}</SelectOption>{options.map(option => <SelectOption key={option.value} value={option.value}>{option.text}</SelectOption>)}
           </Select>
         </FormField>)}
       </div>
@@ -498,8 +497,6 @@ export function Board({ club, list }: { club?: boolean; list?: boolean }) {
         </UICard>;
         })}
       </div>}
-    {write && <Disclosure title="Add card"><CardForm lanes={lanes} busy={change.busy}
-      save={fields => void change.run(() => saveCard(board.id, null, fields), id => navigate('/tasks/' + id))} /></Disclosure>}
     {manage && <UICard as="form" className="form" onSubmit={event => {
       event.preventDefault();
       const form = event.currentTarget;
@@ -509,6 +506,22 @@ export function Board({ club, list }: { club?: boolean; list?: boolean }) {
       <FormField label="New custom label"><Input name="name" required maxLength={60} /></FormField><Button disabled={change.busy}>Add label</Button>
     </UICard>}
   </Page>;
+}
+
+function AddCard({ boardId, lanes }: { boardId: string; lanes: Lane[] }) {
+  const [open, setOpen] = useState(false);
+  const change = useMutation();
+  const navigate = useNavigate();
+  return <Dialog.Root open={open} onOpenChange={next => { if (!change.busy) setOpen(next); }}>
+    <Dialog.Trigger><Button type="button" variant="primary">Add card</Button></Dialog.Trigger>
+    <Dialog.Content>
+      <Dialog.Title as="h2">Add card</Dialog.Title>
+      <Dialog.Description>Choose a column for the new card.</Dialog.Description>
+      <CardForm lanes={lanes} busy={change.busy} error={change.error}
+        cancel={<Dialog.Close><Button type="button" disabled={change.busy}>Cancel</Button></Dialog.Close>}
+        save={fields => void change.run(() => saveCard(boardId, null, fields), id => navigate('/tasks/' + id))} />
+    </Dialog.Content>
+  </Dialog.Root>;
 }
 
 function MoveCard({ card, lanes, cards, onMoved, close, retryBoard }: {
@@ -536,13 +549,13 @@ function MoveCard({ card, lanes, cards, onMoved, close, retryBoard }: {
           }
         }, () => onMoved(lane));
       }}>
-        <FormField label="Column"><Select value={lane} disabled={change.busy} onChange={event => setLane(event.target.value)}>
-          {lanes.map(column => <option key={column.id} value={column.id}>{column.name}</option>)}
+        <FormField label="Column"><Select value={lane} disabled={change.busy} onValueChange={value => setLane(value)}>
+          {lanes.map(column => <SelectOption key={column.id} value={column.id}>{column.name}</SelectOption>)}
         </Select></FormField>
         <FormField label="Position"><Select name="before" key={lane} disabled={change.busy}>
-          <option value="">End of column</option>
+          <SelectOption value="">End of column</SelectOption>
           {cards.filter(other => other.lane === lane && other.id !== card.id).map(other =>
-            <option key={other.id} value={other.id}>Before {other.title}</option>)}
+            <SelectOption key={other.id} value={other.id}>Before {other.title}</SelectOption>)}
         </Select></FormField>
         <InlineError>{change.error}</InlineError>
         <div className="actions">
@@ -563,24 +576,31 @@ function saveCard(boardId: string, card: Card | null, fields: FormData) {
   });
 }
 
-function CardForm({ card, lanes, save, busy }: {
-  card?: Card; lanes: Lane[]; save: (fields: FormData) => void; busy: boolean;
+function CardForm({ card, lanes, save, busy, error, cancel }: {
+  card?: Card; lanes: Lane[]; save: (fields: FormData) => void; busy: boolean; error?: string;
+  cancel?: ReactNode;
 }) {
   const [blocked, setBlocked] = useState(card?.blocked || false);
-  return <form className="form" onSubmit={event => { event.preventDefault(); save(new FormData(event.currentTarget)); }}>
+  return <form className="form" onSubmit={event => {
+    event.preventDefault();
+    if (!busy) save(new FormData(event.currentTarget));
+  }}>
     <FormField label="Title"><Input name="title" required maxLength={200} defaultValue={card?.title || ''} /></FormField>
     <FormField label="Description"><Textarea name="body" maxLength={24000} defaultValue={card?.body || ''} /></FormField>
     <div className="form-grid">
       {!card && <FormField label="Column"><Select name="lane" required>{lanes.map(lane =>
-        <option key={lane.id} value={lane.id}>{lane.name}</option>)}</Select></FormField>}
+        <SelectOption key={lane.id} value={lane.id}>{lane.name}</SelectOption>)}</Select></FormField>}
       <FormField label="Due date"><Input name="due" type="date" defaultValue={card?.due || ''} /></FormField>
       <FormField label="Priority"><Select name="priority" defaultValue={card?.priority || 'Medium'}>{priorities.map(priority =>
-        <option key={priority}>{priority}</option>)}</Select></FormField>
+        <SelectOption value={priority} key={priority}>{priority}</SelectOption>)}</Select></FormField>
     </div>
     <FormField label="GitHub issue or pull request"><Input name="github" type="url" defaultValue={card?.github || ''} /></FormField>
-    <FormField checkbox label="Blocked"><Checkbox name="blocked" checked={blocked} onChange={event => setBlocked(event.target.checked)} /></FormField>
+    <FormField checkbox label="Blocked"><Checkbox name="blocked" checked={blocked} onCheckedChange={checked => setBlocked(checked)} /></FormField>
     {blocked && <FormField label="Reason"><Input name="reason" required maxLength={1000} defaultValue={card?.reason || ''} /></FormField>}
-    <Button variant="primary" loading={busy}>{card ? 'Save card' : 'Create card'}</Button>
+    <InlineError>{error}</InlineError>
+    <div className="actions">
+      <Button variant="primary" loading={busy}>{card ? 'Save card' : 'Create card'}</Button>{cancel}
+    </div>
   </form>;
 }
 
@@ -654,9 +674,8 @@ export function Task() {
         </Disclosure>}
         <UICard as="section"><h2>Checklist</h2>
           {checks.length ? <ul className="unstyled">{checks.map(check => <li key={check.id} className="row">
-            <FormField checkbox label={check.body}><Checkbox disabled={!write || change.busy} checked={check.checked} onChange={event =>
-              void change.run(() => rpc('toggle_check', { task_id: card.id, check_id: check.id,
-                done: event.target.checked, expected: check.version }))} /></FormField>
+            <FormField checkbox label={check.body}><Checkbox disabled={!write || change.busy} checked={check.checked} onCheckedChange={checked => void change.run(() => rpc('toggle_check', { task_id: card.id, check_id: check.id,
+                done: checked, expected: check.version }))} /></FormField>
             {write && <Button disabled={change.busy} onClick={() => trash('checks', check.id, check.version)}>Trash</Button>}
           </li>)}</ul> : <p>No checklist items.</p>}
           {write && <form className="form" onSubmit={event => submitFields(event, fields => data(
@@ -678,8 +697,8 @@ export function Task() {
             task_id: card.id, comment_id: null, message: fields.get('comment'), mentioned_ids: fields.getAll('mention'),
           }))}>
             <FormField label="Comment"><Textarea name="comment" required maxLength={8000} /></FormField>
-            <FormField label="Mention participants"><Select name="mention" multiple>{members.map(member =>
-              <option key={member.id} value={member.id}>{member.name}</option>)}</Select></FormField>
+            <MultiSelect label="Mention participants" name="mention">{members.map(member =>
+              <SelectOption key={member.id} value={member.id}>{member.name}</SelectOption>)}</MultiSelect>
             <Button disabled={change.busy}>Post comment</Button>
           </form>}
         </UICard>
@@ -696,16 +715,16 @@ export function Task() {
           {write && <form className="form" onSubmit={event => submitFields(event, fields => rpc('set_assignment', {
             task_id: card.id, member_id: fields.get('person'), active: true,
           }))}>
-            <FormField label="Assign member"><Select name="person" required><option value="">Select a member</option>
+            <FormField label="Assign member"><Select name="person" required><SelectOption value="">Select a member</SelectOption>
               {members.filter(member => !assigned.some(item => item.person === member.id)).map(person =>
-                <option key={person.id} value={person.id}>{person.name}</option>)}</Select></FormField>
+                <SelectOption key={person.id} value={person.id}>{person.name}</SelectOption>)}</Select></FormField>
             <Button disabled={change.busy}>Assign</Button>
           </form>}
         </UICard>
         <UICard as="section"><h2>Labels</h2>
           {parent.labels.filter(label => write || ownLabels.some(item => item.label === label.id)).map(label => <div key={label.id} className="row">
             {write ? <FormField checkbox label={label.name}><Checkbox disabled={change.busy} checked={ownLabels.some(item => item.label === label.id)}
-              onChange={event => void change.run(() => rpc('set_task_label', { task_id: card.id, label_id: label.id, active: event.target.checked }))} /></FormField> : <span>{label.name}</span>}
+              onCheckedChange={checked => void change.run(() => rpc('set_task_label', { task_id: card.id, label_id: label.id, active: checked }))} /></FormField> : <span>{label.name}</span>}
           </div>)}
           {!write && !ownLabels.length && <p>No labels.</p>}
         </UICard>

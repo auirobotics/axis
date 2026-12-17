@@ -5,7 +5,7 @@ import { api, data, rpc, useMutation, useResource, useWorkspace } from './data.t
 import { dayLabel, localDay } from './domain.ts';
 import { cents, mad } from './operations.tsx';
 import { PrivateImage, uploadImage } from './media.tsx';
-import { Button, ButtonLink, Card, Checkbox, FileInput, FormField, Input, Select, Table, Textarea } from './components/ui/index.tsx';
+import { SelectOption, Button, ButtonLink, Card, Checkbox, FileInput, FormField, Input, Select, Table, Textarea } from './components/ui/index.tsx';
 
 type InventoryItem = { id: string; name: string; category: string; location: string; photo: string | null;
   borrowable: boolean; available: number; version: number; threshold: number | null };
@@ -177,9 +177,9 @@ export function Requests({ club }: { club?: boolean }) {
       <FormField label="Item"><Input name="item" required maxLength={180} defaultValue={entry?.item} /></FormField>
       <FormField label="HTTPS product link"><Input name="link" type="url" required maxLength={2048} defaultValue={entry?.link} /></FormField>
       <FormField label="Estimated cost, MAD"><Input name="cost" type="number" min=".01" step=".01" required defaultValue={entry && entry.cost / 100} /></FormField>
-      <FormField label="Project"><Select name="project" defaultValue={entry?.project || ''} required><option value="">Select joined project</option>
+      <FormField label="Project"><Select name="project" defaultValue={entry?.project || ''} required><SelectOption value="">Select joined project</SelectOption>
         {info.projects.filter(project => info.memberships.some(item => item.project === project.id)).map(project =>
-          <option key={project.id} value={project.id}>{project.name}</option>)}
+          <SelectOption key={project.id} value={project.id}>{project.name}</SelectOption>)}
       </Select></FormField>
       <FormField label="Reason"><Textarea name="reason" required maxLength={5000} defaultValue={entry?.reason} /></FormField>
       <Button variant="primary" loading={change.busy}>{entry ? 'Save request' : 'Submit request'}</Button>
@@ -197,10 +197,10 @@ export function Requests({ club }: { club?: boolean }) {
       }));
     }}>
       <h2>Board decision</h2>
-      <FormField label="Decision"><Select name="decision"><option value="approve">Approve</option><option value="reject">Reject</option></Select></FormField>
-      <FormField label="Allocation for approval"><Select name="allocation"><option value="">Select an allocation</option>
-        {info.budget.filter(item => item.project === entry.project).map(item => <option key={item.id} value={item.id}>
-          {item.starts} to {item.ends} · {mad(item.available)} available</option>)}
+      <FormField label="Decision"><Select name="decision"><SelectOption value="approve">Approve</SelectOption><SelectOption value="reject">Reject</SelectOption></Select></FormField>
+      <FormField label="Allocation for approval"><Select name="allocation"><SelectOption value="">Select an allocation</SelectOption>
+        {info.budget.filter(item => item.project === entry.project).map(item => <SelectOption key={item.id} value={item.id}>
+          {item.starts} to {item.ends} · {mad(item.available)} available</SelectOption>)}
       </Select></FormField>
       <FormField label="Decision comment"><Textarea name="comment" required maxLength={5000} /></FormField>
       <FormField label="Override reason if allocation is short"><Input name="override" maxLength={1000} /></FormField>
@@ -229,8 +229,8 @@ export function Requests({ club }: { club?: boolean }) {
         <h2>Post purchase</h2>
         <FormField label="Actual cost, MAD"><Input name="amount" type="number" min=".01" step=".01" required /></FormField>
         <FormField label="Purchase date"><Input name="date" type="date" defaultValue={localDay()} required /></FormField>
-        <FormField label="Inventory item, optional"><Select name="inventory"><option value="">No stock movement</option>
-          {info.inventory.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+        <FormField label="Inventory item, optional"><Select name="inventory"><SelectOption value="">No stock movement</SelectOption>
+          {info.inventory.map(item => <SelectOption key={item.id} value={item.id}>{item.name}</SelectOption>)}
         </Select></FormField>
         <FormField label="Units purchased"><Input name="units" type="number" min={1} /></FormField>
         <FormField label="Override reason if allocation is short"><Input name="override" maxLength={1000} /></FormField>
@@ -278,10 +278,10 @@ export function Finance() {
   return <Page title="Finance" actions={<ButtonLink variant="primary" to="/club/requests">Purchase queue</ButtonLink>}>
     <InlineError>{change.error}</InlineError>
     <div className="filters">
-      <FormField label="Project"><Select value={project} onChange={event => setProject(event.target.value)}><option value="">All projects</option>
-        {projects.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</Select></FormField>
-      <FormField label="Source"><Select value={source} onChange={event => setSource(event.target.value)}><option value="">All sources</option>
-        {sources.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</Select></FormField>
+      <FormField label="Project"><Select value={project} onValueChange={value => setProject(value)}><SelectOption value="">All projects</SelectOption>
+        {projects.map(item => <SelectOption key={item.id} value={item.id}>{item.name}</SelectOption>)}</Select></FormField>
+      <FormField label="Source"><Select value={source} onValueChange={value => setSource(value)}><SelectOption value="">All sources</SelectOption>
+        {sources.map(item => <SelectOption key={item.id} value={item.id}>{item.label}</SelectOption>)}</Select></FormField>
       <FormField label="From"><Input type="date" value={from} onChange={event => setFrom(event.target.value)} /></FormField>
       <FormField label="Through"><Input type="date" value={through} onChange={event => setThrough(event.target.value)} /></FormField>
       {hasFilters && <Button onClick={() => { setProject(''); setSource(''); setFrom(''); setThrough(''); }}>Clear filters</Button>}
@@ -322,9 +322,9 @@ export function Finance() {
         void change.run(() => rpc('create_source',{ source_kind: input.get('kind'), source_label: input.get('label'), sponsor_company: input.get('company') || null }));
       }}>
         <h2>New funding source</h2><FormField label="Label"><Input name="label" maxLength={180} required /></FormField>
-        <FormField label="Type"><Select name="kind"><option>AUI</option><option value="sponsor">Sponsor</option><option value="other">Other</option></Select></FormField>
-        <FormField label="Sponsor, when applicable"><Select name="company"><option value="">None</option>
-          {companies.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</Select></FormField>
+        <FormField label="Type"><Select name="kind"><SelectOption value="AUI">AUI</SelectOption><SelectOption value="sponsor">Sponsor</SelectOption><SelectOption value="other">Other</SelectOption></Select></FormField>
+        <FormField label="Sponsor, when applicable"><Select name="company"><SelectOption value="">None</SelectOption>
+          {companies.map(item => <SelectOption key={item.id} value={item.id}>{item.name}</SelectOption>)}</Select></FormField>
         <Button disabled={change.busy}>Create source</Button>
       </Card>
       <Card as="form" className="form" onSubmit={event => {
@@ -333,10 +333,10 @@ export function Finance() {
           cents: cents(input.get('budget')), starts_on: input.get('starts'), ends_on: input.get('ends') }));
       }}>
         <h2>Allocate funds</h2>
-        <FormField label="Project"><Select name="project" required><option value="">Select project</option>
-          {projects.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</Select></FormField>
-        <FormField label="Source"><Select name="source" required><option value="">Select source</option>
-          {sources.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</Select></FormField>
+        <FormField label="Project"><Select name="project" required><SelectOption value="">Select project</SelectOption>
+          {projects.map(item => <SelectOption key={item.id} value={item.id}>{item.name}</SelectOption>)}</Select></FormField>
+        <FormField label="Source"><Select name="source" required><SelectOption value="">Select source</SelectOption>
+          {sources.map(item => <SelectOption key={item.id} value={item.id}>{item.label}</SelectOption>)}</Select></FormField>
         <FormField label="Amount, MAD"><Input name="budget" type="number" min={0} step=".01" required /></FormField>
         <FormField label="Starts"><Input name="starts" type="date" required /></FormField><FormField label="Ends"><Input name="ends" type="date" required /></FormField>
         <Button disabled={change.busy}>Create allocation</Button>

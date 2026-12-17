@@ -17,10 +17,11 @@ Axis is the AUI Robotics Club workspace. Use an editorial hierarchy for page tit
 | Component | Usage |
 | --- | --- |
 | `Button` and `ButtonLink` | Use a solid neutral button for the primary action, outline for secondary actions and ghost for navigation utilities. Use a button for an action and a link for a destination. Explicitly mark non-submit actions inside forms. Give icon-only buttons an accessible name. Use the loading state for in-flight primary actions and continue showing a meaningful label. |
-| `Input` | Use for short values and native email, number, date, time, search and file input behavior. Keep the browser’s keyboard, validation, autocomplete and file picker. |
-| `Select` | Use for a short, closed list. Use Axis’ styled native select for keyboard and touch pickers, blank choices, validation and FormData. Include an explicit prompt when a choice is required and there is no sensible default. |
+| `Input` and `FileInput` | Use shared inputs for email, number, date, time and search. Use the shared Choose file button and filename feedback for uploads. Preserve the browser’s keyboard, validation, autocomplete and system pickers. |
+| `Select` and `SelectOption` | Use the Radix select for a single choice. Include an explicit prompt when selection is required and there is no sensible default. Preserve value, validation and FormData behavior. |
+| `MultiSelect` | Use a labelled checkbox group when several choices are allowed. Keep choices visible and individually selectable by touch or keyboard. |
 | `Textarea` | Use for longer content. Allow vertical resizing and keep length limits visible when needed. |
-| `Checkbox` | Use for opt-in, independent settings and multi-select fields. Put the label inside the hit area and use a fieldset and legend for related choices. Preserve native required and checked state. |
+| `Checkbox` and `Fieldset` | Use the Radix checkbox for independent options. Associate the label with the checkbox and use a fieldset and legend for related choices. Preserve native required and checked state. |
 | `Badge` | Use for short status, priority and category labels. Use neutral badges by default. Keep the urgent marker paired with `Urgent` or an explicit overdue label. Badges are static. |
 | `Card` | Use for a task, project, metric or named content section. Use a heading when it groups content and keep interactive actions inside the card. Preserve the appropriate article, section, list item or form semantics. |
 | `Dialog` | Use for short, focused decisions that need modal attention. Provide a title, a description where useful, and a visible cancel or close action. Keep focus inside while open and return it to the trigger on close. |
@@ -30,7 +31,7 @@ Axis is the AUI Robotics Club workspace. Use an editorial hierarchy for page tit
 | `EmptyState` | State what is missing in one sentence. Include a single next action when one exists. |
 | `FormField` | Use a persistent, programmatically associated label. Keep hints and validation in the field group, connect them with `aria-describedby` and set `aria-invalid` for a field error. Keep form-level failures in an alert. |
 | `Shell`, `Navigation` and `PageHeader` | Use the rail on desktop and bottom navigation with a More menu on mobile. Keep one main landmark and a keyboard-accessible skip link. Place page actions with the title and allow them to wrap. |
-| `Disclosure` and `Progress` | Use disclosure for optional inline work and progress for a measurable quantity. Give progress an accessible name and provide its value in text alongside the indicator. |
+| `Disclosure` and `Progress` | Use the shared disclosure button for optional inline work. Indicate expanded state with a chevron and `aria-expanded`. Give progress an accessible name and provide its value in adjacent text. |
 
 ## States and accessibility
 

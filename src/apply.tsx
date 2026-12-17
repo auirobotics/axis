@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Logo, InlineError } from './components.tsx';
 import { api } from './data.ts';
-import { Button, Card, Checkbox, EmptyState, FormField, Input, PageHeader, Textarea } from './components/ui/index.tsx';
+import { Button, Card, Checkbox, EmptyState, Fieldset, FormField, Input, PageHeader, Textarea } from './components/ui/index.tsx';
 
 declare global {
   interface Window {
@@ -87,8 +87,8 @@ export function Apply() {
           <FormField label="Major"><Input name="major" required maxLength={100} /></FormField>
           <FormField label="Graduation year"><Input name="year" type="number" min={1980} max={2200} required /></FormField>
         </div>
-        <fieldset><legend>Teams you’re interested in</legend>{teams.map(team =>
-          <FormField key={team} checkbox label={team}><Checkbox name="team" value={team} /></FormField>)}</fieldset>
+        <Fieldset legend="Teams you’re interested in">{teams.map(team =>
+          <FormField key={team} checkbox label={team}><Checkbox name="team" value={team} /></FormField>)}</Fieldset>
         <FormField label="Skills"><Textarea name="skills" maxLength={4000} /></FormField>
         <p>{privacyNotice}</p>
         <FormField checkbox label="I have read the privacy notice."><Checkbox name="acknowledged" required /></FormField>

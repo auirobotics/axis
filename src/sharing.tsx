@@ -5,7 +5,7 @@ import { api, binaryFunction, data, rpc, useMutation, useResource, useWorkspace 
 import { dayLabel, localDay } from './domain.ts';
 import { PrivateImage, uploadImage } from './media.tsx';
 import { journalFiles } from '../supabase/functions/_shared/journal.ts';
-import { Button, ButtonLink, Card, Checkbox, FileInput, FormField, Input, Progress, Select, Textarea } from './components/ui/index.tsx';
+import { SelectOption, MultiSelect, Button, ButtonLink, Card, Checkbox, FileInput, FormField, Input, Progress, Select, Textarea } from './components/ui/index.tsx';
 
 type Journal = { id: string; project: string; website_project: string; author: string; slug: string; byline: string;
   title: string; summary: string; body: string; dated: string; revision: number; state: string;
@@ -152,7 +152,7 @@ export function JournalScreen({ queue, create }: { queue?: boolean; create?: boo
       else action('return',String(form.get('note') || ''));
     }}>
       <h2>Review revision {post.revision}</h2>
-      <FormField label="Decision"><Select name="decision"><option value="return">Return for changes</option><option value="approve">Approve exact revision</option></Select></FormField>
+      <FormField label="Decision"><Select name="decision"><SelectOption value="return">Return for changes</SelectOption><SelectOption value="approve">Approve exact revision</SelectOption></Select></FormField>
       <FormField label="Review notes"><Textarea name="note" maxLength={3000} /></FormField>
       <FormField checkbox label="I reviewed the linked project, public destinations, captions and image rights"><Checkbox name="reviewed" /></FormField>
       <Button variant="primary" loading={change.busy}>Save decision</Button>
@@ -213,10 +213,10 @@ export function ShareSponsor() {
         <h2>Approved revision</h2>
         <FormField label="Page link slug"><Input name="slug" required defaultValue={page?.slug} pattern="[a-z0-9]+(-[a-z0-9]+)*" maxLength={90} /></FormField>
         <FormField label="Heading"><Input name="heading" defaultValue={company.name + ' update'} required maxLength={180} /></FormField>
-        <FormField label="Funded projects"><Select name="projects" multiple>{projects.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</Select></FormField>
-        <FormField label="Published journal excerpts"><Select name="posts" multiple>{posts.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</Select></FormField>
-        <FormField label="Consenting contributor"><Select name="person"><option value="">None</option>{people.map(item =>
-          <option key={item.id} value={item.id}>{item.name}</option>)}</Select></FormField>
+        <MultiSelect label="Funded projects" name="projects">{projects.map(item => <SelectOption key={item.id} value={item.id}>{item.name}</SelectOption>)}</MultiSelect>
+        <MultiSelect label="Published journal excerpts" name="posts">{posts.map(item => <SelectOption key={item.id} value={item.id}>{item.title}</SelectOption>)}</MultiSelect>
+        <FormField label="Consenting contributor"><Select name="person"><SelectOption value="">None</SelectOption>{people.map(item =>
+          <SelectOption key={item.id} value={item.id}>{item.name}</SelectOption>)}</Select></FormField>
         <FormField label="Contribution description"><Input name="contribution" maxLength={320} /></FormField>
         <FormField label="Approved photo record IDs"><Input name="images" /></FormField>
         <FormField checkbox label="I reviewed the exact content and current consent for this sponsor"><Checkbox name="reviewed" /></FormField>
@@ -241,8 +241,8 @@ export function ShareSponsor() {
               return result.data;
             },value => setConfirmation(value?.sent ? 'Sponsor invitation sent.' : 'Sponsor grant saved. Check invitation delivery.'));
           }}>
-            <FormField label="Company contact"><Select name="contact" required><option value="">Select contact</option>
-              {contacts.map(contact => <option key={contact.id} value={contact.id}>{contact.name}</option>)}
+            <FormField label="Company contact"><Select name="contact" required><SelectOption value="">Select contact</SelectOption>
+              {contacts.map(contact => <SelectOption key={contact.id} value={contact.id}>{contact.name}</SelectOption>)}
             </Select></FormField>
             <FormField label="Expiry, optional"><Input name="expires" type="date" /></FormField>
             <Button disabled={change.busy || !actor.fresh}>Grant access and send link</Button>
@@ -282,8 +282,8 @@ export function Contributions({ reports }: { reports?: boolean }) {
         }),setSummary);
       }}>
         <h2>Contribution summary</h2>
-        {reports && <FormField label="Member"><Select name="person" required><option value="">Select member</option>{roster.value?.people.map(person =>
-          <option key={person.id} value={person.id}>{person.name}</option>)}</Select></FormField>}
+        {reports && <FormField label="Member"><Select name="person" required><SelectOption value="">Select member</SelectOption>{roster.value?.people.map(person =>
+          <SelectOption key={person.id} value={person.id}>{person.name}</SelectOption>)}</Select></FormField>}
         <FormField label="From"><Input name="from" type="date" required /></FormField>
         <FormField label="Through"><Input name="through" type="date" defaultValue={localDay()} required /></FormField>
         <Button variant="primary" loading={change.busy}>Calculate</Button>
@@ -306,12 +306,12 @@ export function Contributions({ reports }: { reports?: boolean }) {
         });
       }}>
         <h2>Sponsor reports</h2>
-        <FormField label="Company"><Select name="company" required><option value="">Select sponsor</option>{roster.value?.companies.map(company =>
-          <option key={company.id} value={company.id}>{company.name}</option>)}</Select></FormField>
+        <FormField label="Company"><Select name="company" required><SelectOption value="">Select sponsor</SelectOption>{roster.value?.companies.map(company =>
+          <SelectOption key={company.id} value={company.id}>{company.name}</SelectOption>)}</Select></FormField>
         <FormField label="From"><Input name="from" type="date" required /></FormField>
         <FormField label="Through"><Input name="through" type="date" defaultValue={localDay()} required /></FormField>
-        <FormField label="Report"><Select name="report"><option value="financial">Financial PDF for Board</option>
-          <option value="summary">Approved no-money summary</option></Select></FormField>
+        <FormField label="Report"><Select name="report"><SelectOption value="financial">Financial PDF for Board</SelectOption>
+          <SelectOption value="summary">Approved no-money summary</SelectOption></Select></FormField>
         <Button variant="primary" loading={change.busy}>Generate PDF</Button>
       </Card>}
     </div>

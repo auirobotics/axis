@@ -4,7 +4,7 @@ import { en } from './catalog.ts';
 import { CopyLink, Empty, InlineError, Page, Status, Unavailable } from './components.tsx';
 import { api, data, rpc, useMutation, useResource, useWorkspace } from './data.ts';
 import { clubTimeZone, dayLabel, localDay, priorities, taskGroups, type Priority } from './domain.ts';
-import { Badge, Button, ButtonLink, Card, Checkbox, FormField, Input, NavigationLink, Select, Subnav } from './components/ui/index.tsx';
+import { SelectOption, Badge, Button, ButtonLink, Card, Checkbox, FormField, Input, NavigationLink, Select, Subnav } from './components/ui/index.tsx';
 
 type TaskSummary = { id: string; title: string; due: string | null; priority: Priority; version: number };
 type ProjectSummary = { id: string; name: string; slug: string; status: string; archived_at: string | null };
@@ -88,9 +88,9 @@ export function MyTasks() {
   const entries = result.value?.filter(item => !priority || item.priority === priority);
   return <Page title={en.taskTitle}>
     <div className="filters">
-      <FormField label="Priority"><Select value={priority} onChange={event => setQuery(event.target.value ? { priority: event.target.value } : {})}>
-        <option value="">All priorities</option>
-        {priorities.map(value => <option key={value}>{value}</option>)}
+      <FormField label="Priority"><Select value={priority} onValueChange={value => setQuery(value ? { priority: value } : {})}>
+        <SelectOption value="">All priorities</SelectOption>
+        {priorities.map(value => <SelectOption value={value} key={value}>{value}</SelectOption>)}
       </Select></FormField>
       <Button onClick={() => setQuery({})}>Clear filters</Button>
     </div>
@@ -191,14 +191,12 @@ export function Directory() {
     <div className="filters">
       <FormField label="Name"><Input type="search" value={filterName} onChange={event =>
         setQuery({ name: event.target.value, team: filterTeam, project: filterProject })} /></FormField>
-      <FormField label="Team"><Select value={filterTeam} onChange={event =>
-        setQuery({ name: filterName, team: event.target.value, project: filterProject })}>
-        <option value="">All teams</option>{teams.map(team => <option key={team}>{team}</option>)}
+      <FormField label="Team"><Select value={filterTeam} onValueChange={value => setQuery({ name: filterName, team: value, project: filterProject })}>
+        <SelectOption value="">All teams</SelectOption>{teams.map(team => <SelectOption value={team} key={team}>{team}</SelectOption>)}
       </Select></FormField>
-      <FormField label="Project"><Select value={filterProject} onChange={event =>
-        setQuery({ name: filterName, team: filterTeam, project: event.target.value })}>
-        <option value="">All projects</option>
-        {projects.map(project => <option key={project.id} value={project.id}>{project.name}</option>)}
+      <FormField label="Project"><Select value={filterProject} onValueChange={value => setQuery({ name: filterName, team: filterTeam, project: value })}>
+        <SelectOption value="">All projects</SelectOption>
+        {projects.map(project => <SelectOption key={project.id} value={project.id}>{project.name}</SelectOption>)}
       </Select></FormField>
       <Button onClick={() => setQuery({})}>Clear filters</Button>
     </div>
@@ -297,7 +295,7 @@ export function Settings() {
             }).eq('person', actor.person)), () => setPreferencesNote('Preferences saved.'));
           }}>
             <FormField label="Theme"><Select name="theme" defaultValue={info.preference.theme}>
-              <option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option>
+              <SelectOption value="system">System</SelectOption><SelectOption value="light">Light</SelectOption><SelectOption value="dark">Dark</SelectOption>
             </Select></FormField>
             <FormField checkbox label="Daily email digest"><Checkbox name="digest" defaultChecked={info.preference.digest} /></FormField>
             <Button disabled={change.busy}>Save preferences</Button>
@@ -396,9 +394,9 @@ function PeopleAdmin() {
       <form className="form" onSubmit={invite}>
         <FormField label="Name"><Input name="name" required maxLength={120} /></FormField>
         <FormField label="Email"><Input name="email" type="email" required maxLength={254} /></FormField>
-        <FormField label="Role"><Select name="role"><option>Member</option><option>Advisor</option><option>Board</option></Select></FormField>
+        <FormField label="Role"><Select name="role"><SelectOption value="Member">Member</SelectOption><SelectOption value="Advisor">Advisor</SelectOption><SelectOption value="Board">Board</SelectOption></Select></FormField>
         <FormField label="Office for Board members"><Select name="office">
-          {officeNames.map(office => <option key={office}>{office}</option>)}
+          {officeNames.map(office => <SelectOption value={office} key={office}>{office}</SelectOption>)}
         </Select></FormField>
         <Button variant="primary" disabled={!actor.fresh || change.busy}>Send invitation</Button>
       </form>
@@ -413,15 +411,15 @@ function PeopleAdmin() {
           () => setStatus('Access updated.'));
       }}>
         <h2>Change access</h2>
-        <FormField label="Person"><Select name="member" required><option value="">Select a person</option>
-          {result.value.people.filter(person => person.status === 'Active').map(person => <option key={person.id} value={person.id}>{person.name}</option>)}
+        <FormField label="Person"><Select name="member" required><SelectOption value="">Select a person</SelectOption>
+          {result.value.people.filter(person => person.status === 'Active').map(person => <SelectOption key={person.id} value={person.id}>{person.name}</SelectOption>)}
         </Select></FormField>
-        <FormField label="Action"><Select name="operation"><option value="grant">Grant role</option>
-          <option value="remove">Remove role</option><option value="retire">Mark as Alumni</option></Select></FormField>
-        <FormField label="Role"><Select name="role"><option>Member</option><option>Advisor</option><option>Board</option></Select></FormField>
-        <FormField label="Board office"><Select name="office">{officeNames.map(office => <option key={office}>{office}</option>)}</Select></FormField>
-        <FormField label="Replacement project lead, if leaving"><Select name="caretaker"><option value="">No replacement needed</option>
-          {result.value.people.filter(person => person.status === 'Active').map(person => <option key={person.id} value={person.id}>{person.name}</option>)}
+        <FormField label="Action"><Select name="operation"><SelectOption value="grant">Grant role</SelectOption>
+          <SelectOption value="remove">Remove role</SelectOption><SelectOption value="retire">Mark as Alumni</SelectOption></Select></FormField>
+        <FormField label="Role"><Select name="role"><SelectOption value="Member">Member</SelectOption><SelectOption value="Advisor">Advisor</SelectOption><SelectOption value="Board">Board</SelectOption></Select></FormField>
+        <FormField label="Board office"><Select name="office">{officeNames.map(office => <SelectOption value={office} key={office}>{office}</SelectOption>)}</Select></FormField>
+        <FormField label="Replacement project lead, if leaving"><Select name="caretaker"><SelectOption value="">No replacement needed</SelectOption>
+          {result.value.people.filter(person => person.status === 'Active').map(person => <SelectOption key={person.id} value={person.id}>{person.name}</SelectOption>)}
         </Select></FormField>
         <Button disabled={!actor.fresh || change.busy}>Update access</Button>
       </form>}

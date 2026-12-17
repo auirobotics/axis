@@ -1,11 +1,11 @@
 import {
-  cloneElement, createElement, useEffect, useId, useState, useSyncExternalStore,
+  Children, cloneElement, createElement, isValidElement, useEffect, useId, useRef, useState, useSyncExternalStore,
   type ComponentProps, type ReactElement, type ReactNode,
 } from 'react';
 import {
-  Badge as RadixBadge, Box, Button as RadixButton, Card as RadixCard, Callout,
+  Badge as RadixBadge, Box, Button as RadixButton, Card as RadixCard, Callout, Checkbox as RadixCheckbox,
   Dialog as RadixDialog, Popover, Progress as RadixProgress, Spinner, Table as RadixTable,
-  Tabs, Text, TextArea, TextField, Theme,
+  Select as RadixSelect, Tabs, Text, TextArea, TextField, Theme,
 } from '@radix-ui/themes';
 import { Link, NavLink } from 'react-router-dom';
 
@@ -50,45 +50,164 @@ export function Input({ className = '', ...props }: ComponentProps<typeof TextFi
   return <TextField.Root {...props} className={'ui-input ' + className} />;
 }
 
-export function FileInput({ className = '', ...props }: Omit<ComponentProps<'input'>, 'type'>) {
-  return <Box asChild>
-    <input {...props} type="file" className={'ui-file ' + className} />
-  </Box>;
+export function FileInput({ id, onChange, disabled, required, 'aria-describedby': describedBy,
+  'aria-labelledby': labelledBy, 'aria-invalid': invalidField, ...props }:
+  Omit<ComponentProps<'input'>, 'type' | 'ref'>) {
+  const input = useRef<HTMLInputElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const messageId = useId();
+  const actionId = useId();
+  const [filename, setFilename] = useState('');
+  const [invalid, setInvalid] = useState(false);
+  useEffect(() => {
+    const form = input.current?.form;
+    function reset() { setFilename(''); setInvalid(false); }
+    form?.addEventListener('reset', reset);
+    return () => form?.removeEventListener('reset', reset);
+  }, []);
+  return <div className="ui-file">
+    <input {...props} type="file" ref={input} disabled={disabled} required={required}
+      className="visually-hidden" tabIndex={-1} aria-hidden="true"
+      onInvalid={event => {
+        event.preventDefault();
+        if (event.currentTarget.form?.querySelector(':invalid') === event.currentTarget) trigger.current?.focus();
+        setInvalid(true);
+      }}
+      onChange={event => {
+        const files = event.currentTarget.files;
+        setFilename(files && files.length > 1 ? `${files.length} files selected` : files?.[0]?.name ?? '');
+        setInvalid(false);
+        onChange?.(event);
+      }} />
+    <Button id={id} ref={trigger} type="button" disabled={disabled}
+      aria-invalid={invalid || invalidField}
+      aria-labelledby={[actionId, labelledBy].filter(Boolean).join(' ')}
+      aria-describedby={[describedBy, messageId].filter(Boolean).join(' ')}
+      onClick={() => input.current?.click()}><span id={actionId}>Choose file</span></Button>
+    <span id={messageId} className={invalid ? 'field-error' : 'file-name'} aria-live="polite">
+      {invalid ? 'Choose a file to continue.' : filename || 'No file selected'}
+    </span>
+  </div>;
 }
 
 export function Textarea({ className = '', ...props }: ComponentProps<typeof TextArea>) {
   return <TextArea className={'ui-textarea ' + className} {...props} />;
 }
 
-export function Select({ className = '', ...props }: ComponentProps<'select'>) {
-  return <Box asChild>
-    <select className={'ui-select ' + className} {...props} />
-  </Box>;
+type OptionProps = { value: string; children: ReactNode };
+const emptyChoice = '\0';
+
+export function SelectOption({ value, children }: OptionProps) {
+  return <RadixSelect.Item value={value || emptyChoice} className="ui-select-option">{children}</RadixSelect.Item>;
 }
 
-export function Checkbox({ className = '', ...props }: Omit<ComponentProps<'input'>, 'type'>) {
-  return <Box asChild>
-    <input className={'ui-checkbox ' + className} type="checkbox" {...props} />
-  </Box>;
+function selectOptions(children: ReactNode) {
+  return Children.toArray(children).filter((child): child is ReactElement<OptionProps> =>
+    isValidElement<OptionProps>(child) && child.type === SelectOption);
 }
 
-type FieldControl = Pick<ComponentProps<'input'>, 'aria-describedby' | 'aria-invalid'>;
+type SelectProps = Pick<ComponentProps<typeof RadixSelect.Root>, 'name' | 'value' | 'defaultValue' | 'onValueChange' | 'required' | 'disabled'>
+  & Pick<ComponentProps<typeof RadixSelect.Trigger>, 'id' | 'aria-describedby' | 'aria-invalid'>
+  & { children: ReactNode };
+
+export function Select({ value, defaultValue, onValueChange, name, required, disabled, children, id,
+  'aria-describedby': describedBy, 'aria-invalid': invalid }: SelectProps) {
+  const options = selectOptions(children);
+  const [selection, setSelection] = useState(defaultValue);
+  const [missing, setMissing] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const errorId = useId();
+  const requested = value ?? selection;
+  const current = options.some(option => option.props.value === requested)
+    ? requested ?? '' : options[0]?.props.value ?? '';
+  const emptyLabel = options.find(option => option.props.value === '')?.props.children;
+  const placeholder = typeof emptyLabel === 'string' ? emptyLabel
+    : options.length ? 'Select an option' : 'No options available';
+
+  return <div className="ui-select-field" onInvalidCapture={event => {
+    if (!(event.target instanceof HTMLSelectElement)) return;
+    event.preventDefault();
+    if (event.target.form?.querySelector(':invalid') === event.target) trigger.current?.focus();
+    setMissing(true);
+  }}>
+    <RadixSelect.Root name={name} required={required} disabled={disabled} value={current}
+      onValueChange={next => {
+        const chosen = next === emptyChoice ? '' : next;
+        setMissing(false);
+        setSelection(chosen);
+        onValueChange?.(chosen);
+      }}>
+      <RadixSelect.Trigger id={id} ref={trigger} placeholder={placeholder} className="ui-select"
+        aria-invalid={missing || invalid}
+        aria-describedby={[describedBy, missing && errorId].filter(Boolean).join(' ') || undefined} />
+      <RadixSelect.Content position="popper" align="start" className="ui-select-menu">
+        {options.length ? options : <RadixSelect.Item value={emptyChoice} disabled>No options available</RadixSelect.Item>}
+      </RadixSelect.Content>
+    </RadixSelect.Root>
+    {missing && <div id={errorId} className="field-error" role="alert">Select an option to continue.</div>}
+  </div>;
+}
+
+export function MultiSelect({ label, name, children, defaultValue = [] }: {
+  label: string; name: string; children: ReactNode; defaultValue?: string[];
+}) {
+  const options = selectOptions(children);
+  return <Fieldset legend={label} className="ui-multiselect">
+    {options.length ? <div className="multi-options">
+      {options.map(({ props: option }) => <FormField key={option.value} checkbox label={option.children}>
+        <Checkbox name={name} value={option.value} defaultChecked={defaultValue.includes(option.value)} />
+      </FormField>)}
+    </div> : <p className="field-hint">No options available.</p>}
+  </Fieldset>;
+}
+
+export function Fieldset({ legend, children, ...props }: ComponentProps<'fieldset'> & { legend: string }) {
+  return <fieldset {...props}>
+    <legend>{legend}</legend>
+    {children}
+  </fieldset>;
+}
+
+export function Checkbox({ className = '', onCheckedChange, required, ...props }:
+  Omit<ComponentProps<typeof RadixCheckbox>, 'onCheckedChange' | 'color' | 'highContrast'>
+  & { onCheckedChange?: (checked: boolean) => void }) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const errorId = useId();
+  const [missing, setMissing] = useState(false);
+  return <span className="ui-checkbox-field" onInvalidCapture={event => {
+    if (!(event.target instanceof HTMLInputElement)) return;
+    event.preventDefault();
+    if (event.target.form?.querySelector(':invalid') === event.target) trigger.current?.focus();
+    setMissing(true);
+  }}>
+    <RadixCheckbox {...props} required={required} ref={trigger} className={'ui-checkbox ' + className}
+      aria-invalid={missing || props['aria-invalid']}
+      aria-describedby={[props['aria-describedby'], missing && errorId].filter(Boolean).join(' ') || undefined}
+      onCheckedChange={checked => { setMissing(false); onCheckedChange?.(checked === true); }} />
+    {missing && <span id={errorId} className="field-error" role="alert">Check this box to continue.</span>}
+  </span>;
+}
+
+type FieldControl = Pick<ComponentProps<'input'>, 'id' | 'aria-describedby' | 'aria-invalid' | 'aria-labelledby'>;
 
 export function FormField({ label, children, hint, error, checkbox }: {
   label: ReactNode; children: ReactElement<FieldControl>; hint?: ReactNode; error?: ReactNode; checkbox?: boolean;
 }) {
   const id = useId();
+  const controlId = children.props.id || id + '-control';
   const describedBy = [
     children.props['aria-describedby'], hint && id + '-hint', error && id + '-error',
   ].filter(Boolean).join(' ');
   return <div className={checkbox ? 'ui-field ui-field-check' : 'ui-field'}>
-    <Text as="label" className="ui-label">
-      <span>{label}</span>
+    <div className="field-control">
+      <Text as="label" id={id + '-label'} htmlFor={controlId} className="ui-label">{label}</Text>
       {cloneElement(children, {
+        id: controlId,
+        ...(children.type === FileInput && { 'aria-labelledby': id + '-label' }),
         'aria-describedby': describedBy || undefined,
         'aria-invalid': error ? true : children.props['aria-invalid'],
       })}
-    </Text>
+    </div>
     {hint && <div id={id + '-hint'} className="field-hint">{hint}</div>}
     {error && <div id={id + '-error'} className="field-error">{error}</div>}
   </div>;
@@ -169,10 +288,15 @@ function DialogContent({ className = '', ...props }: ComponentProps<typeof Radix
 }
 
 export function Disclosure({ title, children, className = '' }: { title: string; children: ReactNode; className?: string }) {
-  return <details className={'ui-disclosure ' + className}>
-    <summary>{title}</summary>
-    <div className="disclosure-content">{children}</div>
-  </details>;
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  return <div className={'ui-disclosure ' + className} data-state={open ? 'open' : 'closed'}>
+    <Button type="button" variant="quiet" className="disclosure-trigger" aria-expanded={open} aria-controls={id}
+      onClick={() => setOpen(value => !value)}>
+      <span>{title}</span><span className="disclosure-chevron" aria-hidden="true" />
+    </Button>
+    <div id={id} className="disclosure-content" hidden={!open}>{children}</div>
+  </div>;
 }
 
 export function Progress(props: ComponentProps<typeof RadixProgress>) {

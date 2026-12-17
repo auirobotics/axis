@@ -5,7 +5,7 @@ import { api, data, rpc, useMutation, useResource, useWorkspace } from './data.t
 import { PrivateImage, uploadImage } from './media.tsx';
 import { clubTimeZone, localDay } from './domain.ts';
 import { csvRows } from '../supabase/functions/_shared/csv.ts';
-import { Badge, Button, ButtonLink, Card, Checkbox, Disclosure, FileInput, FormField, Input, NavigationLink, Select, Subnav, Textarea } from './components/ui/index.tsx';
+import { SelectOption, MultiSelect, Badge, Button, ButtonLink, Card, Checkbox, Disclosure, FileInput, FormField, Input, NavigationLink, Select, Subnav, Textarea } from './components/ui/index.tsx';
 
 type Person = { id: string; name: string };
 type CalendarEntry = { id: string; title: string; starts: string; ends: string; room: string; sequence: number; cancelled: boolean };
@@ -169,13 +169,13 @@ export function Events({ history, templates }: { history?: boolean; templates?: 
             <FormField label="Ends, Casablanca time"><Input name="ends" type="datetime-local" required defaultValue={entry && localValue(entry.ends)} /></FormField>
             <FormField label="Room"><Input name="room" required maxLength={160} defaultValue={entry?.room} /></FormField>
             <FormField label="Organiser"><Select name="organiser" required defaultValue={entry?.organiser || ''}>
-              <option value="">Select an organiser</option>{people.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}
+              <SelectOption value="">Select an organiser</SelectOption>{people.map(person => <SelectOption key={person.id} value={person.id}>{person.name}</SelectOption>)}
             </Select></FormField>
             <FormField label="Audience"><Input name="audience" maxLength={400} defaultValue={entry?.audience} /></FormField>
             <FormField label="Expected attendance"><Input name="expected" type="number" min={0} required defaultValue={entry?.expected || 0} /></FormField>
             <FormField label="Planning budget, MAD"><Input name="budget" type="number" min={0} step=".01" required defaultValue={(entry?.budget || 0) / 100} /></FormField>
             <FormField label="Status"><Select name="status" defaultValue={entry?.status || 'Planning'}>
-              {(entry ? eventStates : eventStates.slice(0,2)).map(state => <option key={state}>{state}</option>)}
+              {(entry ? eventStates : eventStates.slice(0,2)).map(state => <SelectOption value={state} key={state}>{state}</SelectOption>)}
             </Select></FormField>
             {entry && <FormField label="Attendance"><Input name="attended" type="number" min={0} defaultValue={entry.attended ?? ''} /></FormField>}
           </div>
@@ -226,8 +226,8 @@ export function Events({ history, templates }: { history?: boolean; templates?: 
   return <Page title={history ? 'Event history' : 'Events'} actions={<ButtonLink variant="primary" to="/club/events/new">New event</ButtonLink>}>
     {tabs}<div className="filters">
       <FormField label="Search"><Input value={search} onChange={event => setSearch(event.target.value)} /></FormField>
-      <FormField label="Status"><Select value={filter} onChange={event => setFilter(event.target.value)}><option value="">All</option>
-        {eventStates.map(state => <option key={state}>{state}</option>)}</Select></FormField>
+      <FormField label="Status"><Select value={filter} onValueChange={value => setFilter(value)}><SelectOption value="">All</SelectOption>
+        {eventStates.map(state => <SelectOption value={state} key={state}>{state}</SelectOption>)}</Select></FormField>
       <FormField label="From"><Input type="date" value={after} onChange={event => setAfter(event.target.value)} /></FormField>
       <FormField label="Through"><Input type="date" value={before} onChange={event => setBefore(event.target.value)} /></FormField>
     </div>
@@ -257,8 +257,8 @@ export function HelperTask({ taskId }: { taskId: string }) {
       void change.run(() => update({ status: fields.get('status'), blocked: fields.has('blocked'), reason: fields.get('reason') }));
     }}>
       <FormField label="Status"><Select name="status" defaultValue={card.status === 'backlog' ? 'todo' : card.status}>
-        <option value="todo">To do</option><option value="doing">In progress</option>
-        <option value="review">Review</option><option value="done">Done</option>
+        <SelectOption value="todo">To do</SelectOption><SelectOption value="doing">In progress</SelectOption>
+        <SelectOption value="review">Review</SelectOption><SelectOption value="done">Done</SelectOption>
       </Select></FormField>
       <FormField checkbox label="Blocked"><Checkbox name="blocked" defaultChecked={card.blocked} /></FormField>
       <FormField label="Blocked reason"><Input name="reason" defaultValue={card.reason || ''} /></FormField>
@@ -266,7 +266,7 @@ export function HelperTask({ taskId }: { taskId: string }) {
     </Card>
     <Card as="section"><h2>Checklist</h2><ul className="unstyled">{card.checks.map(item =>
       <li key={item.id} className="row"><FormField checkbox label={item.body}><Checkbox checked={item.checked} disabled={change.busy}
-        onChange={event => void change.run(() => update({ check: item.id, check_version: item.version, checked: event.target.checked }))} /></FormField></li>)}
+        onCheckedChange={checked => void change.run(() => update({ check: item.id, check_version: item.version, checked: checked }))} /></FormField></li>)}
     </ul></Card>
     <Card as="section"><h2>Comments</h2>
       <ul className="unstyled">{card.comments.map((comment,index) =>
@@ -336,16 +336,15 @@ export function Meetings({ club }: { club?: boolean }) {
       <FormField label="Agenda"><Textarea name="agenda" required maxLength={10000} defaultValue={record?.agenda} /></FormField>
       <FormField label="Minutes"><Textarea name="minutes" maxLength={25000} defaultValue={record?.minutes} /></FormField>
       <FormField checkbox label="Board only"><Checkbox name="board_only" defaultChecked={record?.board_only ?? true} /></FormField>
-      <FormField label="Attendees"><Select name="attendees" multiple defaultValue={attendees.map(item => item.person)}>
-        {people.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}
-      </Select></FormField>
+      <MultiSelect label="Attendees" name="attendees" defaultValue={attendees.map(item => item.person)}>
+        {people.map(person => <SelectOption key={person.id} value={person.id}>{person.name}</SelectOption>)}
+      </MultiSelect>
       <Button variant="primary" loading={change.busy}>Save meeting</Button>
     </Card>}
     {record && <Card as="section">
       <h2>Decisions</h2>
       {actor.board && <ul className="unstyled">{attendees.map(entry => <li className="row" key={entry.id}>
-        <FormField checkbox label={people.find(person => person.id === entry.person)?.name}><Checkbox checked={entry.present} disabled={change.busy} onChange={event =>
-          void change.run(() => data(api.from('attendance').update({ present: event.target.checked }).eq('id',entry.id)))} /></FormField>
+        <FormField checkbox label={people.find(person => person.id === entry.person)?.name}><Checkbox checked={entry.present} disabled={change.busy} onCheckedChange={checked => void change.run(() => data(api.from('attendance').update({ present: checked }).eq('id',entry.id)))} /></FormField>
       </li>)}</ul>}
       {decisions.map(item => <Card key={item.id} as="article"><Markdown source={item.body} />
         {item.action_task ? <Link to={'/tasks/' + item.action_task}>Open linked task</Link> : actor.board &&
@@ -359,9 +358,9 @@ export function Meetings({ club }: { club?: boolean }) {
             <FormField label="Due date"><Input name="due" type="date" /></FormField>
             <FormField label="Destination"><Select name="lane" required>{[...lanes].sort((a, b) =>
               Number(JSON.stringify(b.boards).includes('club')) - Number(JSON.stringify(a.boards).includes('club')),
-            ).map(lane => <option key={lane.id} value={lane.id}>{JSON.stringify(lane.boards).includes('club') ? 'Club · ' : ''}{lane.name}</option>)}</Select></FormField>
-            <FormField label="Assignees"><Select name="assignee" multiple>{people.map(person =>
-              <option key={person.id} value={person.id}>{person.name}</option>)}</Select></FormField>
+            ).map(lane => <SelectOption key={lane.id} value={lane.id}>{JSON.stringify(lane.boards).includes('club') ? 'Club · ' : ''}{lane.name}</SelectOption>)}</Select></FormField>
+            <MultiSelect label="Assignees" name="assignee">{people.map(person =>
+              <SelectOption key={person.id} value={person.id}>{person.name}</SelectOption>)}</MultiSelect>
             <FormField checkbox label="I reviewed the title and instructions for wider sharing"><Checkbox name="reviewed" /></FormField>
             <Button disabled={change.busy}>Create linked task</Button>
           </form></Disclosure>}
@@ -475,9 +474,9 @@ export function Companies() {
       }}>
         <FormField label="Company"><Input name="name" required maxLength={180} defaultValue={company?.name} /></FormField>
         <FormField label="Sector"><Input name="sector" maxLength={140} defaultValue={company?.sector || ''} /></FormField>
-        <FormField label="Stage"><Select name="stage" defaultValue={company?.stage}>{companyStages.map(stage => <option key={stage}>{stage}</option>)}</Select></FormField>
+        <FormField label="Stage"><Select name="stage" defaultValue={company?.stage}>{companyStages.map(stage => <SelectOption value={stage} key={stage}>{stage}</SelectOption>)}</Select></FormField>
         <FormField label="Package"><Select name="package" defaultValue={company?.package || ''}>
-          <option value="">Undecided</option>{['Platinum','Gold','Silver','In-kind','Custom'].map(name => <option key={name}>{name}</option>)}
+          <SelectOption value="">Undecided</SelectOption>{['Platinum','Gold','Silver','In-kind','Custom'].map(name => <SelectOption value={name} key={name}>{name}</SelectOption>)}
         </Select></FormField>
         <p>Platinum {mad(4500000)} · Gold {mad(2500000)} · Silver {mad(700000)}</p>
         <FormField label="Offer, MAD"><Input name="offer" type="number" min={0} step=".01" defaultValue={company?.offer != null ? company.offer / 100 : ''} /></FormField>
@@ -504,8 +503,8 @@ export function Companies() {
             contact: values.get('contact'), direction: values.get('direction'), sent: utcValue(values.get('sent')),
             subject: values.get('subject'), summary: values.get('summary'), logged_by: actor.person,
           })))}>
-            <FormField label="Contact"><Select name="contact">{associated.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</Select></FormField>
-            <FormField label="Direction"><Select name="direction"><option value="outbound">Outbound</option><option value="inbound">Inbound</option></Select></FormField>
+            <FormField label="Contact"><Select name="contact">{associated.map(item => <SelectOption key={item.id} value={item.id}>{item.name}</SelectOption>)}</Select></FormField>
+            <FormField label="Direction"><Select name="direction"><SelectOption value="outbound">Outbound</SelectOption><SelectOption value="inbound">Inbound</SelectOption></Select></FormField>
             <FormField label="Sent, Casablanca time"><Input name="sent" required type="datetime-local" /></FormField>
             <FormField label="Subject"><Input name="subject" required maxLength={240} /></FormField>
             <FormField label="Summary"><Textarea name="summary" required maxLength={5000} /></FormField>
@@ -553,9 +552,9 @@ export function CompanyImport() {
       <FormField label="UTF-8 CSV file"><FileInput accept=".csv,text/csv" onChange={event => void upload(event.target.files?.[0])} /></FormField>
       {headers.length > 0 && <>
         {Object.entries({ company: 'Company name', sector: 'Sector', name: 'Contact name', email: 'Contact email', currency: 'Currency' }).map(([key,label]) =>
-          <FormField key={key} label={label}><Select value={columns[key] || ''} onChange={event => {
-            setColumns(current => ({ ...current, [key]: event.target.value })); setPreview(undefined);
-          }}><option value="">Select a column</option>{headers.map(header => <option key={header}>{header}</option>)}</Select></FormField>)}
+          <FormField key={key} label={label}><Select value={columns[key] || ''} onValueChange={value => {
+            setColumns(current => ({ ...current, [key]: value })); setPreview(undefined);
+          }}><SelectOption value="">Select a column</SelectOption>{headers.map(header => <SelectOption value={header} key={header}>{header}</SelectOption>)}</Select></FormField>)}
         <Button disabled={!columns.company || change.busy} onClick={() => send(false)}>Preview rows</Button>
       </>}
     </Card>
@@ -566,7 +565,7 @@ export function CompanyImport() {
         <ul className="unstyled">{preview.rows?.map(row => <li key={row.row} className="row">
           <span>Row {row.row} · {row.company}</span><span>{row.error || (row.match ? 'Existing company' : 'New company')}</span>
         </li>)}</ul>
-        {preview.requires_merge && <FormField checkbox label="Merge the listed matches"><Checkbox checked={merge} onChange={event => setMerge(event.target.checked)} /></FormField>}
+        {preview.requires_merge && <FormField checkbox label="Merge the listed matches"><Checkbox checked={merge} onCheckedChange={checked => setMerge(checked)} /></FormField>}
         {!preview.committed && <Button variant="primary" loading={change.busy} disabled={change.busy || Boolean(preview.rejected) || Boolean(preview.requires_merge && !merge)}
           onClick={() => send(true)}>Commit import</Button>}
       </>}
