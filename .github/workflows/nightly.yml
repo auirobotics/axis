@@ -11,18 +11,48 @@ concurrency:
 jobs:
   backup:
     if: github.ref_name == github.event.repository.default_branch
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     environment: operations
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Preflight operations environment
+        env:
+          AXIS_DATABASE_URL: ${{ secrets.AXIS_DATABASE_URL }}
+          AXIS_DATABASE_CA: ${{ secrets.AXIS_DATABASE_CA }}
+          AXIS_R2_ENDPOINT: ${{ vars.AXIS_R2_ENDPOINT }}
+          AXIS_BACKUP_BUCKET: ${{ vars.AXIS_BACKUP_BUCKET }}
+          AXIS_BACKUP_ACCESS_KEY_ID: ${{ secrets.AXIS_BACKUP_ACCESS_KEY_ID }}
+          AXIS_BACKUP_SECRET_ACCESS_KEY: ${{ secrets.AXIS_BACKUP_SECRET_ACCESS_KEY }}
+          AXIS_BACKUP_AGE_RECIPIENT: ${{ vars.AXIS_BACKUP_AGE_RECIPIENT }}
+          AXIS_MEDIA_BACKUP_ENDPOINT: ${{ vars.AXIS_MEDIA_BACKUP_ENDPOINT }}
+          AXIS_MEDIA_BACKUP_BUCKET: ${{ vars.AXIS_MEDIA_BACKUP_BUCKET }}
+          AXIS_MEDIA_BACKUP_ACCESS_KEY_ID: ${{ secrets.AXIS_MEDIA_BACKUP_ACCESS_KEY_ID }}
+          AXIS_MEDIA_BACKUP_SECRET_ACCESS_KEY: ${{ secrets.AXIS_MEDIA_BACKUP_SECRET_ACCESS_KEY }}
+          AXIS_FUNCTION_URL: ${{ vars.AXIS_FUNCTION_URL }}
+          AXIS_JOB_SECRET: ${{ secrets.AXIS_JOB_SECRET }}
+        run: >-
+          bash scripts/ops-preflight.sh
+          secret:AXIS_DATABASE_URL
+          secret:AXIS_DATABASE_CA
+          variable:AXIS_R2_ENDPOINT
+          variable:AXIS_BACKUP_BUCKET
+          secret:AXIS_BACKUP_ACCESS_KEY_ID
+          secret:AXIS_BACKUP_SECRET_ACCESS_KEY
+          variable:AXIS_BACKUP_AGE_RECIPIENT
+          variable:AXIS_MEDIA_BACKUP_ENDPOINT
+          variable:AXIS_MEDIA_BACKUP_BUCKET
+          secret:AXIS_MEDIA_BACKUP_ACCESS_KEY_ID
+          secret:AXIS_MEDIA_BACKUP_SECRET_ACCESS_KEY
+          variable:AXIS_FUNCTION_URL
+          secret:AXIS_JOB_SECRET
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Install restore tooling
-        run: |
-          sudo apt-get update
-          sudo apt-get install --no-install-recommends -y age postgresql-client-17
+      - name: Install and verify backup tooling
+        run: bash scripts/install-backup-tools.sh
       - name: Encrypt and verify backup
         env:
           AXIS_DATABASE_URL: ${{ secrets.AXIS_DATABASE_URL }}

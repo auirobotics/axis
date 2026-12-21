@@ -16,6 +16,13 @@ jobs:
     environment: operations
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Preflight operations environment
+        env:
+          AXIS_FUNCTION_URL: ${{ vars.AXIS_FUNCTION_URL }}
+          AXIS_JOB_SECRET: ${{ secrets.AXIS_JOB_SECRET }}
+        run: bash scripts/ops-preflight.sh variable:AXIS_FUNCTION_URL secret:AXIS_JOB_SECRET
       - uses: actions/setup-node@v4
         with:
           node-version: '22'

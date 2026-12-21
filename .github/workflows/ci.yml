@@ -20,10 +20,22 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
-      - run: deno check --frozen --node-modules-dir=none supabase/functions/*/index.ts
+      - run: deno check --no-config --lock=deno.lock --frozen --node-modules-dir=none supabase/functions/*/index.ts
+      - run: node --test scripts/*.test.mjs
       - name: Run isolated database policy suite
         run: |
           for directory in /usr/lib/postgresql/*/bin; do
             if test -x "$directory/initdb"; then printf '%s\n' "$directory" >> "$GITHUB_PATH"; break; fi
           done
       - run: npm run test:db
+  backup-tooling:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install and verify backup tooling without operations secrets
+        run: bash scripts/install-backup-tools.sh
